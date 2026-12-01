@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 
 const base = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(base, '..');
@@ -27,9 +28,11 @@ if (html.includes(oldInit)) {
 } else if (!html.includes(newInit)) throw new Error('PCP PRO 4.5 initialization hook not found.');
 // The bundled spreadsheet exporter contains its own HTML templates. Only inject
 // into the document's final closing tags, never into a string inside its script.
-const stylesheet = '<link rel="stylesheet" href="./cloud/cloud.css">';
-const script = '<script defer src="./cloud/cloud.js"></script>';
-html = html.replaceAll(stylesheet, '').replaceAll(script, '');
+const hashFile = async name => createHash('sha256').update(await fs.readFile(path.join(app, name))).digest('hex').slice(0, 12);
+const stylesheet = '<link rel="stylesheet" href="./cloud/cloud.css?v=' + await hashFile('cloud/cloud.css') + '">';
+const script = '<script defer src="./cloud/cloud.js?v=' + await hashFile('cloud/cloud.js') + '"></script>';
+html = html.replace(/<link rel="stylesheet" href="\.\/cloud\/cloud\.css(?:\?v=[a-f0-9]+)?">/g, '')
+  .replace(/<script defer src="\.\/cloud\/cloud\.js(?:\?v=[a-f0-9]+)?"><\/script>/g, '');
 const headEnd = html.lastIndexOf('</head>');
 if (headEnd < 0) throw new Error('Document head not found.');
 html = html.slice(0, headEnd) + stylesheet + html.slice(headEnd);
