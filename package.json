@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "@supabase/supabase-js": "2.57.4",
+    "esbuild": "0.25.12"
+  },
+  "name": "pcp-pro",
+  "version": "4.5.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:cloud": "node scripts/build-cloud.mjs",
+    "test": "node --test tests/cloud-sync.test.mjs"
+  }
+}

@@ -1,0 +1,17 @@
+#pcp-cloud { font-family: Inter, system-ui, sans-serif; color: #202b29; }
+#pcp-cloud .pcp-cloud-pill { position: fixed; bottom: 84px; right: 18px; z-index: 500; border-radius: 24px; padding: 10px 16px; box-shadow: 0 4px 18px #0002; background: #164d42; color: white; border: 1px solid #ffffff55; cursor: pointer; font-size: 13px; }
+#pcp-cloud[data-status="error"] .pcp-cloud-pill, #pcp-cloud[data-status="conflict"] .pcp-cloud-pill { background: #854d0e; }
+#pcp-cloud dialog { border: 1px solid #c9d4ce; border-radius: 20px; background: #fafbf8; color: #202b29; padding: 26px; width: min(520px, calc(100vw - 32px)); max-height: 88dvh; overflow: auto; box-shadow: 0 20px 70px #0003; }
+#pcp-cloud dialog::backdrop { background: #10251e99; }
+#pcp-cloud h2 { margin: 8px 0 18px; font-size: 23px; line-height: 1.2; }
+#pcp-cloud p { font-size: 14px; line-height: 1.6; margin: 12px 0; }
+#pcp-cloud [role="status"] { background: #e7eee8; padding: 12px; border-radius: 10px; }
+#pcp-cloud label { display: block; font-size: 14px; margin: 14px 0; }
+#pcp-cloud input { display: block; margin-top: 7px; padding: 11px; width: 100%; border: 1px solid #b8c7be; border-radius: 8px; background: white; color: #202b29; box-sizing: border-box; }
+#pcp-cloud dialog button { padding: 10px 13px; border: 1px solid #b8c7be; border-radius: 8px; background: white; color: #174d42; margin: 4px 7px 4px 0; cursor: pointer; font: inherit; font-size: 14px; }
+#pcp-cloud dialog button[type="submit"] { background: #164d42; color: white; }
+#pcp-cloud dialog button:disabled, #pcp-cloud input:disabled { opacity: .5; cursor: wait; }
+#pcp-cloud .pcp-cloud-close { float: right; margin: -8px -8px 8px 12px; }
+#pcp-cloud :focus-visible { outline: 3px solid #3b82f6; outline-offset: 3px; }
+@media (max-width: 600px) { #pcp-cloud dialog { padding: 18px; } #pcp-cloud .pcp-cloud-pill { right: 12px; bottom: 85px; max-width: 210px; } }
+@media print { #pcp-cloud { display: none !important; } }
