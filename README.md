@@ -21,11 +21,13 @@ O aplicativo funciona no navegador e possui salvamento online no Supabase. Os da
 ## Salvamento online
 
 1. Clique em **Nuvem · entrar**.
-2. Crie sua conta e confirme seu e-mail, ou entre com sua conta existente.
+2. Entre com Google (quando o provedor estiver habilitado) ou crie sua conta com e-mail e senha.
 3. Escolha **Enviar dados deste navegador** para salvar a programação atual na sua conta, ou **Carregar versão online** para recuperar a programação já salva.
 4. Após essa escolha, as alterações são enviadas automaticamente. O botão indica quando o envio está pendente, salvo ou exige revisão.
 
 Cada conta acessa somente seus próprios dados. Se outro dispositivo salvar uma versão mais recente, o aplicativo interrompe o envio e mantém seu trabalho local. Baixe um backup antes de carregar a versão online para conciliar as alterações.
+
+A configuração necessária para ativar o Google está em `supabase/GOOGLE_LOGIN.md`. O aplicativo não recebe a senha da sua conta Google.
 
 ## Desenvolvimento da integração
 

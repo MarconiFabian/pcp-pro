@@ -10,6 +10,8 @@
 #pcp-cloud input { display: block; margin-top: 7px; padding: 11px; width: 100%; border: 1px solid #b8c7be; border-radius: 8px; background: white; color: #202b29; box-sizing: border-box; }
 #pcp-cloud dialog button { padding: 10px 13px; border: 1px solid #b8c7be; border-radius: 8px; background: white; color: #174d42; margin: 4px 7px 4px 0; cursor: pointer; font: inherit; font-size: 14px; }
 #pcp-cloud dialog button[type="submit"] { background: #164d42; color: white; }
+#pcp-cloud dialog button.pcp-cloud-google { display: block; width: 100%; padding: 13px; margin: 14px 0 8px; border-color: #899b91; font-weight: 600; color: #25322d; }
+#pcp-cloud .pcp-cloud-divider { color: #5e7167; text-align: center; border-top: 1px solid #d8e0da; padding-top: 16px; margin-top: 20px; }
 #pcp-cloud dialog button:disabled, #pcp-cloud input:disabled { opacity: .5; cursor: wait; }
 #pcp-cloud .pcp-cloud-close { float: right; margin: -8px -8px 8px 12px; }
 #pcp-cloud :focus-visible { outline: 3px solid #3b82f6; outline-offset: 3px; }

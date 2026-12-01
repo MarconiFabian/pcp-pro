@@ -1,9 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { CloudSync } from './sync.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './public-config.js';
+import { signInWithGoogle, consumeOAuthCallback } from './oauth.js';
 
 const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storageKey: 'pcp-pro-cloud-auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+  auth: { storageKey: 'pcp-pro-cloud-auth', persistSession: true, autoRefreshToken: true, flowType: 'pkce', detectSessionInUrl: false }
 });
 const element = (tag, text, attributes = {}) => {
   const el = document.createElement(tag);
@@ -89,6 +90,24 @@ function render() {
   if (!bridge) { content.append(element('p', 'Aguarde a programação terminar de carregar.')); return; }
   if (!currentUser) {
     content.append(element('p', 'Entre na mesma conta em outro computador ou celular para acessar sua programação online.'));
+    const google = button('Entrar com Google', () => run(async () => {
+      setStatus({ kind: 'loading', message: 'Preparando a entrada com Google…' });
+      await signInWithGoogle({
+        client,
+        href: window.location.href,
+        flush: () => bridge.flush(),
+        getSettings: async () => {
+          const response = await fetch(SUPABASE_URL + '/auth/v1/settings', { headers: { apikey: SUPABASE_PUBLISHABLE_KEY } });
+          if (!response.ok) throw new Error('Não foi possível conferir o acesso com Google. Tente novamente.');
+          return response.json();
+        }
+      });
+    }));
+    google.className = 'pcp-cloud-google';
+    content.append(google, element('p', 'Escolha sua conta Google já conectada ao celular ou navegador.'));
+    const divider = element('p', 'ou entre com e-mail');
+    divider.className = 'pcp-cloud-divider';
+    content.append(divider);
     const form = element('form');
     const emailLabel = element('label', 'E-mail');
     const email = element('input', '', { type: 'email', name: 'email', autocomplete: 'username', required: '', placeholder: 'seu@email.com' });
@@ -163,12 +182,23 @@ async function initialize() {
   bridge = globalThis.__PCP_CLOUD_BRIDGE__;
   if (!bridge) return;
   sync = new CloudSync({ bridge, remote, markers, onStatus: setStatus });
+  const callback = consumeOAuthCallback(window.location.href, href => history.replaceState(history.state, '', href));
+  let callbackError = null;
+  if (callback.error) {
+    callbackError = callback.error === 'access_denied'
+      ? 'A entrada com Google foi cancelada. Seus dados locais foram mantidos.'
+      : 'Não foi possível entrar com Google. ' + (callback.description || 'Tente novamente.');
+  } else if (callback.code) {
+    const { error } = await client.auth.exchangeCodeForSession(callback.code);
+    if (error) callbackError = 'Não foi possível concluir a entrada. Abra novamente Entrar com Google neste navegador.';
+  }
   const { data, error } = await client.auth.getSession();
   if (error) setStatus({ kind: 'error', message: translateError(error) });
   else if (data.session?.user) {
     try { await connect(data.session.user); }
     catch (error) { setStatus({ kind: 'error', message: translateError(error) }); }
   } else setStatus({ kind: 'local', message: 'Dados salvos neste navegador. Entre para usar a nuvem.' });
+  if (callbackError) setStatus({ kind: 'error', message: callbackError });
   client.auth.onAuthStateChange((event) => {
     // Avoid calling Supabase inside this callback: it runs under the Auth lock.
     if (event === 'SIGNED_OUT') { currentUser = null; sync.disconnect(); render(); }
@@ -180,6 +210,7 @@ async function initialize() {
     }
   });
   render();
+  if (callback.handled) dialog.showModal();
 }
 function serializeForUnload() {
   const { savedAt, saveRevision, exportedAt, ...data } = bridge.getState();
