@@ -64,7 +64,13 @@
   box-shadow:inset 0 1px 0 #ffffffed,inset 1px 0 0 #ffffff85,inset 0 -1px 0 #617b641f,0 3px 8px #40594517;
   backdrop-filter:blur(16px) saturate(145%);
   -webkit-backdrop-filter:blur(16px) saturate(145%);
+  gap:2px;
 }
+.pcp-planning .pcp-meta-info{flex-shrink:0;min-height:12px;line-height:12px}
+.pcp-planning .pcp-card-period{flex-shrink:0;min-height:13px;line-height:13px}
+.pcp-planning .pcp-meta-bottom{flex-shrink:0;min-height:17px;line-height:14px}
+.pcp-planning .pcp-meta-bottom>details{margin:0;padding:0;border:0}
+.pcp-planning .pcp-meta-bottom summary{font-size:16px;line-height:16px;padding:0;min-height:0}
 .pcp-planning .grid-line:hover>.grid-meta .pcp-meta{
   background:linear-gradient(135deg,rgba(255,255,255,.76),rgba(237,246,238,.32) 52%,rgba(212,228,215,.4));
 }

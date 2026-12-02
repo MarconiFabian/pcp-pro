@@ -25,7 +25,7 @@ replaceOnce('case`services`:return(0,K.jsx)(oF,{taskId:e.taskId},e.taskId);','ca
 replaceOnce('case`materials`:return(0,K.jsx)(cF,{taskId:e.taskId,iso:e.iso},`${e.taskId}-${e.iso}`);','case`materials`:return(0,K.jsx)(gF,{taskId:e.taskId},e.taskId);');
 replaceOnce('case`scaffolds`:return(0,K.jsx)(yF,{taskId:e.taskId},e.taskId);','case`scaffolds`:return(0,K.jsx)(gF,{taskId:e.taskId},e.taskId);');
 const bundle=await build({entryPoints:[path.join(root,'planning/ui.jsx')],bundle:true,format:'iife',globalName:'PCPPlanning',tsconfigRaw:{compilerOptions:{jsx:'react',jsxFactory:'PCPReact.createElement',jsxFragmentFactory:'PCPReact.Fragment'}},jsx:'transform',jsxFactory:'PCPReact.createElement',jsxFragment:'PCPReact.Fragment',target:'es2022',write:false,minify:false});
-runtime=runtime.replaceAll('Materiais programados / aplicados do dia','Ativos e aplicações do dia').replaceAll('Materiais programados / aplicados','Ativos e aplicações').replaceAll('PCP PRO 4.5','PCP PRO 4.7.1');
+runtime=runtime.replaceAll('Materiais programados / aplicados do dia','Ativos e aplicações do dia').replaceAll('Materiais programados / aplicados','Ativos e aplicações').replaceAll('PCP PRO 4.5','PCP PRO 4.7.2');
 const entry='HF().catch(e=>';
 replaceOnce(entry,bundle.outputFiles[0].text+'\n'+entry);
 // Resource overbooking is informational in free planning, too; basic validation stays in place.
