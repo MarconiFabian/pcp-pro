@@ -25,7 +25,10 @@ const newInit = 'this.update({data:t,ready:!0}),this.repository.save(t),globalTh
 if (html.includes(oldInit)) {
   if (html.split(oldInit).length !== 2) throw new Error('Unexpected PCP PRO initialization structure.');
   html = html.replace(oldInit, newInit);
-} else if (!html.includes(newInit)) throw new Error('PCP PRO 4.5 initialization hook not found.');
+} else if (!html.includes(newInit)) {
+  const runtime = await fs.readFile(path.join(app, 'planning/legacy-runtime.js'), 'utf8');
+  if (!html.includes('./planning/app.js?v=') || !runtime.includes(newInit)) throw new Error('PCP PRO initialization hook not found.');
+}
 // The bundled spreadsheet exporter contains its own HTML templates. Only inject
 // into the document's final closing tags, never into a string inside its script.
 const hashFile = async name => createHash('sha256').update(await fs.readFile(path.join(app, name))).digest('hex').slice(0, 12);
