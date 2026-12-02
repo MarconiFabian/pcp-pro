@@ -27,3 +27,65 @@
 .pcp-calendar-date>button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:33px;border:0;border-radius:0;background:transparent}.pcp-calendar-date>button small{font-size:8px}.pcp-calendar-date>select{width:100%;font-size:10px;padding:3px 0;border:0;border-top:1px solid #82947b44;background:#ffffff4d;color:#344f38}.pcp-calendar-date>select:disabled{opacity:.4}
 .pcp-stage-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pcp-asset-row{display:grid;grid-template-columns:minmax(150px,2fr) minmax(60px,1fr) minmax(70px,1fr) auto;gap:8px;align-items:end;margin:10px 0;padding:10px;border:1px solid #ffffff88;border-radius:8px;background:#ffffff20}.pcp-asset-row:has(.pcp-field:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:650px){.pcp-stage-columns{grid-template-columns:1fr}.pcp-asset-row{grid-template-columns:1fr 1fr}.pcp-asset-row>.pcp-field:first-child{grid-column:1/-1}.pcp-quick-calendar{padding:8px}.pcp-calendar-grid{gap:3px}.pcp-calendar-date>select{font-size:9px}.pcp-card-period{font-size:9px}}
+
+/* Glass belongs to the individual timeline cards, not only the outer panel. */
+.pcp-planning{
+  background:linear-gradient(130deg,rgba(255,255,255,.32),rgba(220,230,222,.16) 55%,rgba(247,251,247,.24));
+  border-color:rgba(255,255,255,.86);
+  box-shadow:inset 0 1px 0 #ffffffe0,inset 0 -1px 0 #a7b5aa33,0 12px 30px #344a3c13;
+}
+.pcp-planning .virtual-grid{
+  background:linear-gradient(115deg,rgba(210,222,215,.26),rgba(255,255,255,.09) 45%,rgba(220,228,222,.22));
+  border-color:rgba(255,255,255,.8);
+  box-shadow:inset 0 1px 0 #ffffffb3,inset 0 -1px 0 #74867718;
+}
+.pcp-planning .grid-heading{
+  background:linear-gradient(180deg,rgba(247,251,246,.75),rgba(216,228,216,.36));
+  border-bottom-color:#ffffffa6;
+  box-shadow:0 2px 9px #384e3b14,inset 0 1px 0 #ffffffe6;
+}
+.pcp-planning .grid-heading>.grid-meta{
+  background:linear-gradient(125deg,rgba(248,252,247,.76),rgba(216,227,215,.48));
+}
+.pcp-planning .grid-line>.grid-meta{
+  background:linear-gradient(110deg,rgba(224,233,225,.36),rgba(247,251,247,.16));
+  padding:5px;
+  border-right-color:rgba(255,255,255,.64);
+  box-shadow:3px 0 10px #4d655011;
+  backdrop-filter:blur(20px) saturate(135%);
+  -webkit-backdrop-filter:blur(20px) saturate(135%);
+}
+.pcp-planning .pcp-meta{
+  box-sizing:border-box;
+  padding:6px;
+  border:1px solid rgba(255,255,255,.8);
+  border-radius:10px;
+  background:linear-gradient(135deg,rgba(255,255,255,.62),rgba(233,242,234,.24) 48%,rgba(208,222,212,.3));
+  box-shadow:inset 0 1px 0 #ffffffed,inset 1px 0 0 #ffffff85,inset 0 -1px 0 #617b641f,0 3px 8px #40594517;
+  backdrop-filter:blur(16px) saturate(145%);
+  -webkit-backdrop-filter:blur(16px) saturate(145%);
+}
+.pcp-planning .grid-line:hover>.grid-meta .pcp-meta{
+  background:linear-gradient(135deg,rgba(255,255,255,.76),rgba(237,246,238,.32) 52%,rgba(212,228,215,.4));
+}
+.pcp-planning .pcp-meta-title>button{background:transparent;border:0;box-shadow:none}
+.pcp-planning .pcp-meta-bottom>button{
+  background:linear-gradient(180deg,#ffffffa6,#ffffff36);
+  border-color:#ffffffc9;
+  box-shadow:inset 0 1px 0 #ffffffc7,0 1px 3px #40594517;
+}
+.pcp-planning .pcp-day-card{
+  box-sizing:border-box;
+  border:1px solid rgba(118,151,128,.38);
+  border-top-color:rgba(255,255,255,.96);
+  border-left-color:rgba(255,255,255,.85);
+  border-radius:7px;
+  background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(231,244,233,.24) 48%,rgba(195,222,204,.4));
+  box-shadow:inset 0 1px 0 #fffffff2,inset 1px 0 0 #ffffffa3,inset 0 -1px 0 #6f947222,0 3px 7px #3d5b441f;
+  backdrop-filter:blur(12px) saturate(155%);
+  -webkit-backdrop-filter:blur(12px) saturate(155%);
+}
+.pcp-planning .pcp-phase-PREPARATION{background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(224,233,255,.26) 48%,rgba(180,200,235,.42));border-right-color:#839cc65c;border-bottom-color:#839cc65c}
+.pcp-planning .pcp-phase-FABRICATION{background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,239,214,.24) 48%,rgba(231,206,164,.42));border-right-color:#b49a6d66;border-bottom-color:#b49a6d66}
+.pcp-planning .pcp-day-card>button{background:transparent;box-shadow:none}
+.pcp-planning .pcp-day-card:hover{box-shadow:inset 0 1px 0 #fff,inset 1px 0 0 #ffffffbd,0 4px 10px #3d5b4433}
