@@ -60,6 +60,7 @@ O arquivo `index.html` carrega `planning/app.js`, os estilos e a integração de
 - **Frente** é a área/local da atividade (por exemplo HT ou Tancagem). **Local** é a coordenada dentro da área (por exemplo HT - 2º piso).
 - Preparação e fabricação são etapas da atividade, uma vez por atividade. Ativos guardam somente identificação, unidade e quantidade, compartilhando equipe, local e período da atividade. As quantidades dos ativos não mudam automaticamente a meta nem a execução já registrada.
 - Os cards exibem local, início/fim, equipe e turno; o efeito glass é mantido nos painéis, calendário, formulário e cartões.
+- A cor dos cards acompanha o avanço executado: cinza em 0%, azul acima de 0% até antes de 50%, amarelo de 50% a menos de 80%, azul-esverdeado de 80% a menos de 100% e verde em 100%. O card da atividade usa o avanço ponderado das suas etapas; os cards dos dias usam o avanço da etapa correspondente. As cores mantêm transparência e efeito glass.
 
 - Use **zero dias** para não programar preparação ou fabricação. Os dias marcados após essas etapas ficam para a execução. Se preparação e fabricação ocuparem todos os dias marcados, não haverá um dia extra de execução.
 - Arraste o nome da atividade para deslocar suas etapas pendentes mantendo o espaçamento. Arraste um cartão de dia para mover somente seu saldo. No celular, selecione e use **Mover seleção**.

@@ -95,3 +95,20 @@
 .pcp-planning .pcp-phase-FABRICATION{background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,239,214,.24) 48%,rgba(231,206,164,.42));border-right-color:#b49a6d66;border-bottom-color:#b49a6d66}
 .pcp-planning .pcp-day-card>button{background:transparent;box-shadow:none}
 .pcp-planning .pcp-day-card:hover{box-shadow:inset 0 1px 0 #fff,inset 1px 0 0 #ffffffbd,0 4px 10px #3d5b4433}
+
+/* The original progress palette drives both glass surfaces. Phase names remain labels. */
+.pcp-planning .pcp-meta[data-progress-stage]{
+  background:linear-gradient(135deg,rgba(255,255,255,.76),rgba(var(--progress-rgb),.14) 48%,rgba(var(--progress-rgb),.29));
+  border-left:3px solid rgb(var(--progress-rgb));
+  box-shadow:inset 0 1px 0 #fffffff0,inset 1px 0 0 #ffffff8c,inset 0 -1px 0 rgba(var(--progress-rgb),.22),0 3px 8px #40594517;
+}
+.pcp-planning .grid-line:hover>.grid-meta .pcp-meta[data-progress-stage]{background:linear-gradient(135deg,rgba(255,255,255,.84),rgba(var(--progress-rgb),.19) 48%,rgba(var(--progress-rgb),.36))}
+.pcp-planning .pcp-meta[data-progress-stage] .pcp-meta-title>b{color:var(--progress-ink)}
+.pcp-planning .pcp-day-card[data-progress-stage]{
+  background:linear-gradient(135deg,rgba(255,255,255,.84),rgba(var(--progress-rgb),.18) 48%,rgba(var(--progress-rgb),.38));
+  border-right-color:rgba(var(--progress-rgb),.65);
+  border-bottom-color:rgba(var(--progress-rgb),.65);
+  box-shadow:inset 0 1px 0 #fffffff2,inset 1px 0 0 #ffffffa3,inset 0 -2px 0 rgba(var(--progress-rgb),.48),0 3px 7px #3d5b441f;
+}
+.pcp-planning .pcp-day-card[data-progress-stage]>button{color:var(--progress-ink)}
+.pcp-planning .progress-legend{margin:5px 0 9px;gap:6px 12px;flex-wrap:wrap;font-size:10px}

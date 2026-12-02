@@ -13,6 +13,12 @@ export const PCP_ASSETS = [
 export const pcpRound = n => Math.round((n + Number.EPSILON) * 100) / 100;
 export const pcpExecuted = task => pcpRound(Object.values(task.dailyExec || {}).reduce((a,b)=>a+b,0));
 export const pcpRemaining = task => Math.max(0,pcpRound(task.plannedQty-pcpExecuted(task)));
+export function pcpProgressStage(percent){return percent>=100?'complete':percent>=80?'advanced':percent>=50?'middle':percent>0?'early':'zero';}
+export function pcpActivityPercent(tasks){
+  const planned=tasks.filter(t=>!(t.planningExecutionScheduled===false&&!pcpExecuted(t)));
+  const weight=planned.reduce((sum,t)=>sum+(t.serviceWeight||1),0);
+  return weight?pcpRound(planned.reduce((sum,t)=>sum+Math.min(100,pcpExecuted(t)/t.plannedQty*100)*(t.serviceWeight||1),0)/weight):0;
+}
 export function pcpToday() { return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()); }
 export function pcpAdd(date, amount=1) {
   const d=new Date(date+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+amount); return d.toISOString().slice(0,10);

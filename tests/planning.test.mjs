@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pcpMove,pcpKey,pcpPending,pcpArchive,pcpRestore,pcpRemoveDays,pcpRemaining,pcpDays,pcpWarnings} from '../planning/model.js';
+import {pcpMove,pcpKey,pcpPending,pcpArchive,pcpRestore,pcpRemoveDays,pcpRemaining,pcpDays,pcpWarnings,pcpProgressStage,pcpActivityPercent} from '../planning/model.js';
 const task=(id,plan,extra={})=>({id,atividade:'Tubulação '+id,unit:'m',plannedQty:Object.values(plan).reduce((a,b)=>a+b,0),activeDays:Object.keys(plan).sort(),dailyPlan:{...plan},baselinePlan:{...plan},dailyExec:{},dailyResources:{},dailyProblems:{},reprogrammedDays:[],...extra});
 const sheet=(tasks)=>({tasks,includeWeekends:false});
 test('whole sequence moves preparation and fabrication to consecutive working days',()=>{
@@ -32,4 +32,11 @@ test('persistent trash restores activity, execution and external references',()=
 });
 test('dependency is an informational warning and never prevents free movement',()=>{
  const a=task(1,{'2026-12-04':100}),b=task(2,{'2026-12-07':10},{serviceDependencies:[{taskId:1,blocksExecution:true}]}),s=sheet([a,b]);assert.doesNotThrow(()=>pcpMove(s,new Set([pcpKey(2)]),'2026-12-02'));assert.ok(pcpWarnings(s,b)[0].includes('sem bloqueio'));
+});
+test('original progress color boundaries include fractional advances without premature rounding',()=>{
+ for(const [percent,stage] of [[0,'zero'],[.01,'early'],[49.99,'early'],[50,'middle'],[79.99,'middle'],[80,'advanced'],[99.99,'advanced'],[100,'complete']])assert.equal(pcpProgressStage(percent),stage);
+});
+test('activity progress honors stage weights and ignores unscheduled stages with no execution',()=>{
+ const execution=task(1,{'2026-12-02':100},{dailyExec:{'2026-12-02':49.99},serviceWeight:2}),prep=task(2,{'2026-12-02':100},{dailyExec:{'2026-12-02':100},serviceWeight:1}),unused=task(3,{'2026-12-02':100},{planningExecutionScheduled:false});
+ assert.equal(pcpActivityPercent([execution]),49.99);assert.equal(pcpProgressStage(pcpActivityPercent([execution])),'early');assert.equal(pcpActivityPercent([execution,prep,unused]),66.66);
 });
