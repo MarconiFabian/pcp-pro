@@ -13,10 +13,10 @@ replaceFunction('gF','_F','function gF(e){return (0,K.jsx)(PCPPlanning.ActivityE
 replaceOnce('function ul(e,t,n,r=!1){Ul(e);','function ul(e,t,n,r=!1){Ul(e);return [];');
 // Keep the original body unreachable for a narrow, auditable compatibility patch.
 replaceOnce('function ql(e,t,n){for','function ql(e,t,n){return;for');
-replaceOnce('servicePhase:Us([`EXECUTION`,`PREPARATION`,`FABRICATION`]).optional(),','servicePhase:Us([`EXECUTION`,`PREPARATION`,`FABRICATION`]).optional(),planningDescription:Xl.optional(),planningExecutionScheduled:Ds().optional(),');
-replaceOnce('cu=Fs({standardPending:','cu=Fs({planningTrash:Ns(Fs({id:Xl,deletedAt:Xl,payload:Zo().max(2e7),links:Zo().max(2e7)})).max(10000).optional(),standardPending:');
-replaceOnce('servicePhase.serviceDependencies.atividade','servicePhase.planningDescription.planningExecutionScheduled.serviceDependencies.atividade');
-replaceOnce('[e.atividade,e.frente,e.disciplina,e.responsavel,e.localAtividade,e.localNotes]','[e.atividade,e.serviceName,e.planningDescription,e.frente,e.disciplina,e.responsavel,e.localAtividade,e.localNotes]');
+replaceOnce('servicePhase:Us([`EXECUTION`,`PREPARATION`,`FABRICATION`]).optional(),','servicePhase:Us([`EXECUTION`,`PREPARATION`,`FABRICATION`]).optional(),planningDescription:Xl.optional(),planningExecutionScheduled:Ds().optional(),planningSupervisor:Xl.optional(),planningForeman:Xl.optional(),planningTeamId:Xl.optional(),planningShift:Us([`FULL`,`AM`,`PM`]).optional(),planningPreviousResponsible:Xl.optional(),planningActivityModel:Ds().optional(),planningAssets:Ns(Fs({id:Xl,name:Xl.min(1),unit:Xl.min(1),qty:Ql})).max(1000).optional(),');
+replaceOnce('cu=Fs({standardPending:','cu=Fs({planningTeams:Ns(Fs({id:Xl,discipline:Xl,number:eu,name:Xl})).max(10000).optional(),planningTrash:Ns(Fs({id:Xl,deletedAt:Xl,payload:Zo().max(2e7),links:Zo().max(2e7)})).max(10000).optional(),standardPending:');
+replaceOnce('servicePhase.serviceDependencies.atividade','servicePhase.planningDescription.planningExecutionScheduled.planningSupervisor.planningForeman.planningTeamId.planningShift.planningPreviousResponsible.planningActivityModel.planningAssets.serviceDependencies.atividade');
+replaceOnce('[e.atividade,e.frente,e.disciplina,e.responsavel,e.localAtividade,e.localNotes]','[e.atividade,e.serviceName,e.planningDescription,e.planningSupervisor,e.planningForeman,...(e.planningAssets||[]).map(a=>a.name),e.frente,e.disciplina,e.responsavel,e.localAtividade,e.localNotes]');
 replaceOnce('y=t[0]?.sub===`SEMANA`?114:66','y=t[0]?.sub===`SEMANA`?94:52');
 replaceOnce('metaWidth:u=330,rowHeight:d})','metaWidth:u=330,rowHeight:d,mobileMetaWidth:PCPmobileWidth=205})');
 replaceOnce('let g=f?Math.min(205,u):u','let g=f?Math.min(PCPmobileWidth,u):u');
@@ -25,7 +25,7 @@ replaceOnce('case`services`:return(0,K.jsx)(oF,{taskId:e.taskId},e.taskId);','ca
 replaceOnce('case`materials`:return(0,K.jsx)(cF,{taskId:e.taskId,iso:e.iso},`${e.taskId}-${e.iso}`);','case`materials`:return(0,K.jsx)(gF,{taskId:e.taskId},e.taskId);');
 replaceOnce('case`scaffolds`:return(0,K.jsx)(yF,{taskId:e.taskId},e.taskId);','case`scaffolds`:return(0,K.jsx)(gF,{taskId:e.taskId},e.taskId);');
 const bundle=await build({entryPoints:[path.join(root,'planning/ui.jsx')],bundle:true,format:'iife',globalName:'PCPPlanning',tsconfigRaw:{compilerOptions:{jsx:'react',jsxFactory:'PCPReact.createElement',jsxFragmentFactory:'PCPReact.Fragment'}},jsx:'transform',jsxFactory:'PCPReact.createElement',jsxFragment:'PCPReact.Fragment',target:'es2022',write:false,minify:false});
-runtime=runtime.replaceAll('Materiais programados / aplicados do dia','Ativos e aplicações do dia').replaceAll('Materiais programados / aplicados','Ativos e aplicações').replaceAll('PCP PRO 4.5','PCP PRO 4.6');
+runtime=runtime.replaceAll('Materiais programados / aplicados do dia','Ativos e aplicações do dia').replaceAll('Materiais programados / aplicados','Ativos e aplicações').replaceAll('PCP PRO 4.5','PCP PRO 4.7');
 const entry='HF().catch(e=>';
 replaceOnce(entry,bundle.outputFiles[0].text+'\n'+entry);
 // Resource overbooking is informational in free planning, too; basic validation stays in place.

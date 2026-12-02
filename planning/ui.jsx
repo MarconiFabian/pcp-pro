@@ -1,3 +1,6 @@
+import {ActivityEditor,saveActivityForm} from './activity.jsx';
+export {ActivityEditor,saveActivityForm};
+import {pcpActivityAssets,pcpActivityPeriod,pcpShiftLabel,pcpActivityShift} from './activity-model.js';
 import {PCP_PHASES,PCP_ASSETS,pcpRound,pcpExecuted,pcpRemaining,pcpToday,pcpAdd,pcpDays,pcpRange,pcpPending,pcpMove,pcpKey,pcpArchive,pcpRestore,pcpRemoveDays,pcpWarnings} from './model.js';
 
 // The original application supplies its React runtime, store and validated commands.
@@ -82,13 +85,15 @@ export function Timeline({compact=false}){
       <Button onClick={()=>move(liveSelected.size?liveSelected:new Set(sheet.tasks.map(t=>pcpKey(t.id))),pcpToday(),true)}>{liveSelected.size?'Reprogramar selecionadas atrasadas para hoje':'Reprogramar todas as atrasadas para hoje'}</Button>
       {!!liveSelected.size&&<><Field label="Mover para"><input type="date" value={moveDate} onInput={e=>setMoveDate(e.target.value)}/></Field><Button onClick={()=>move(liveSelected,moveDate)}>Mover seleção</Button><Button onClick={askDelete}>Excluir seleção</Button><Button onClick={()=>setSelected(new Set())}>Limpar seleção</Button></>}
     </div>
-    {rows.length&&columns.length?<PCPGrid rows={rows} columns={columns} rowKey={r=>r._rowKey} compact={compact} metaWidth={260} mobileMetaWidth={160} rowHeight={104} leadingLabel="ATIVIDADE / ATIVO / RESPONSÁVEL" referenceDate={pcpToday()} focusToken={focusDate} focusRowKey={rows.find(r=>r._members.some(t=>t.id===focusTarget?.taskId))?._rowKey}
+    {rows.length&&columns.length?<PCPGrid rows={rows} columns={columns} rowKey={r=>r._rowKey} compact={compact} metaWidth={280} mobileMetaWidth={180} rowHeight={122} leadingLabel="ATIVIDADE / LOCAL / PERÍODO / EQUIPE" referenceDate={pcpToday()} focusToken={focusDate} focusRowKey={rows.find(r=>r._members.some(t=>t.id===focusTarget?.taskId))?._rowKey}
       renderMeta={row=>{
         const keys=row._members.map(t=>pcpKey(t.id)),pct=pcpStats(row._members),late=row._members.some(t=>pcpPending(t).some(x=>x.date<pcpToday()));
         const pendingKeys=new Set(row._members.map(t=>pcpKey(t.id)));
         return <div className="pcp-meta" draggable={row._members.some(t=>pcpRemaining(t)>.009)} onDragStart={e=>beginDrag(e,pendingKeys)} onDragEnd={endDrag}>
           <div className="pcp-meta-title"><input type="checkbox" aria-label={`Selecionar ${row.atividade}`} checked={keys.every(k=>liveSelected.has(k))} onChange={e=>toggle(keys,e.target.checked)}/><Button title={row.atividade} onClick={()=>store.open({kind:'activity',taskId:row.id})}>{row.serviceGroupName||row.atividade}</Button><b>{pct}%</b></div>
-          <div className="pcp-meta-info" title={row.serviceName||row.atividade}>{row.serviceName||'Ativo a informar'} · {row.responsavel||'Sem responsável'}</div>
+          <div className="pcp-meta-info" title={`${row.frente} · ${row.localAtividade}`}>{row.frente} · {row.localAtividade||'Coordenada a informar'}</div>
+          <div className="pcp-card-period">{U(pcpActivityPeriod(row._members).start)} – {U(pcpActivityPeriod(row._members).end)} · {new Set(row._members.flatMap(t=>t.activeDays.map(d=>pcpActivityShift(t,d)))).size>1?'Turnos variados':pcpShiftLabel(pcpActivityShift(row._members.find(t=>t.activeDays.length)||row,(row._members.find(t=>t.activeDays.length)||row).activeDays[0]))}</div>
+          <div className="pcp-meta-info" title={`Supervisor: ${row.planningSupervisor||'—'} · Encarregado: ${row.planningForeman||'—'}`}>{row.responsavel||'Equipe a definir'}</div>
           <div className="pcp-meta-bottom"><span className={late?'pcp-late':''}>{pct>=100?'Concluída':late?'Atrasada':pct>0?'Em andamento':'A iniciar'}</span><Button onClick={()=>store.open({kind:'activity',taskId:row.id})}>Editar tudo</Button><details><summary aria-label={`Mais opções de ${row.atividade}`}>⋯</summary><div className="pcp-menu"><Button onClick={()=>store.open({kind:'history',taskId:row.id})}>Histórico</Button><Button onClick={()=>store.open({kind:'pause',taskId:row.id})}>Pausa</Button><Button onClick={()=>store.open({kind:'photos',taskId:row.id})}>Fotos e local</Button></div></details></div>
         </div>;
       }}
@@ -103,7 +108,7 @@ export function Timeline({compact=false}){
             const key=pcpKey(task.id,date),keys=days.map(d=>pcpKey(task.id,d)),hasExecution=days.some(d=>Object.hasOwn(task.dailyExec||{},d)),exec=hasExecution?pcpRound(days.reduce((sum,d)=>sum+(task.dailyExec[d]||0),0)):undefined,planned=pcpRound(days.reduce((sum,d)=>sum+(task.dailyPlan[d]||0),0)),pending=pcpPending(task).filter(d=>days.includes(d.date)).reduce((sum,d)=>sum+d.qty,0);
             return <div key={key} className={`pcp-day-card pcp-phase-${task.servicePhase||'EXECUTION'}`} draggable={pending>.009&&data.viewScale==='daily'} onDragStart={e=>{e.stopPropagation();beginDrag(e,new Set([key]));}} onDragEnd={endDrag}>
               <input type="checkbox" aria-label={`Selecionar ${pcpLabel(task)} de ${task.serviceName||task.atividade} em ${date}`} checked={keys.every(k=>liveSelected.has(k))||liveSelected.has(pcpKey(task.id))} onChange={e=>toggleDays(task,keys,e.target.checked)}/>
-              <Button title={`${pcpLabel(task)} · ${task.serviceName||task.atividade}\n${date}: programado ${planned} ${task.unit}; executado ${exec??0} ${task.unit}`} onClick={()=>data.viewScale==='weekly'?store.open({kind:'week',taskId:task.id,column}):openDay(task,date)}><span>{PCP_PHASES[task.servicePhase]||(/andaime/i.test(task.disciplina)?'Andaime':'Execução')}</span><b>{exec!==undefined?'E '+exec:planned}<small> {task.unit}</small></b></Button>
+              <Button title={`${pcpLabel(task)} · ${task.atividade}\n${task.frente} · ${task.localAtividade}\n${date} · ${pcpShiftLabel(pcpActivityShift(task,date))}: programado ${planned} ${task.unit}; executado ${exec??0} ${task.unit}`} onClick={()=>data.viewScale==='weekly'?store.open({kind:'week',taskId:task.id,column}):openDay(task,date)}><span>{PCP_PHASES[task.servicePhase]||(/andaime/i.test(task.disciplina)?'Andaime':'Execução')}</span><b>{exec!==undefined?'E '+exec:planned}<small> {task.unit}</small></b><small className="pcp-day-shift">{pcpActivityShift(task,date)==='AM'?'Manhã':pcpActivityShift(task,date)==='PM'?'Tarde':'Integral'}</small></Button>
             </div>;
           }):<Button className="pcp-empty-day" aria-label={`Programar ${row.atividade} em ${day}`} onClick={()=>store.open({kind:'schedule-day',taskId:row.id,iso:day})}>{traces&&row._members.some(t=>t.reprogrammedDays?.includes(day))?'↪':'·'}</Button>}
         </div>;
@@ -118,12 +123,6 @@ export function Timeline({compact=false}){
   </section>;
 }
 
-function pcpLoadRows(sheet,root){
-  return rF(sheet,root).map(row=>{
-    const execution=sheet.tasks.find(t=>t.id===row.id),prep=sheet.tasks.find(t=>t.id===row.prepId),fab=sheet.tasks.find(t=>t.id===row.fabId);
-    return {...row,start:row.start||pcpToday(),execDays:execution.planningExecutionScheduled===false?0:execution.activeDays.filter(d=>(execution.dailyPlan[d]||0)>0).length||1,prepStart:prep?.activeDays[0]||'',fabStart:fab?.activeDays[0]||'',execStart:execution.activeDays[0]||'',prepDescription:prep?.planningDescription||'',fabDescription:fab?.planningDescription||'',prepQty:row.prepQty??100,fabQty:row.fabQty??100,prepUnit:row.prepUnit||'%',fabUnit:row.fabUnit||'%'};
-  });
-}
 function pcpSequence(sheet,row){
   let start=row.start;const result={...row};
   if(row.prepDays){const days=pcpDays(sheet,start,Number(row.prepDays));result.prepStart=days[0];start=pcpAdd(days.at(-1));}
@@ -191,85 +190,4 @@ export function pcpSaveActivity(sheet,id,form,rows,assets,scaffolds,resources){
   for(const stage of owner.scaffoldStages||[]){stage.blocksExecution=false;stage.followEnd=false;const linked=sheet.tasks.find(t=>t.id===stage.taskId);if(linked){linked.controlMode='MANUAL';linked.datesPinned=true;}}
   if(resources.enabled){for(const t of execution){for(const date of t.activeDays){if(Object.hasOwn(t.dailyExec,date))continue;if(resources.mode==='clear'){delete t.dailyResources[date];continue;}let reservations=resources.mode==='replace'?[]:structuredClone(t.dailyResources[date]||[]);for(const request of resources.rows){if(!Number.isInteger(request.qty)||request.qty<1||request.qty>10000||!sheet.resourcePool.some(r=>r.id===request.resId))throw Error('Confira o recurso e a quantidade.');const count=reservations.filter(r=>r.resId===request.resId&&r.shift===request.shift).length;for(let i=count;i<request.qty;i++)reservations.push({resId:request.resId,shift:request.shift});}t.dailyResources[date]=reservations;}}}
   return owner;
-}
-
-export function ActivityEditor({taskId,deleteRequested=false}){
-  const {sheet,store}=G();const task=sheet.tasks.find(t=>t.id===taskId),root=task?pcpRoot(sheet,task):null;
-  const [form,setForm]=PCPReact.useState(()=>({atividade:root?.serviceGroupName||root?.atividade||'',frente:root?.frente||sheet.locations[0],disciplina:root?.disciplina||sheet.disciplines[0],localAtividade:root?.localAtividade||'',responsavel:root?.responsavel||'',equipes:root?.equipes||1}));
-  const [rows,setRows]=PCPReact.useState(()=>root?pcpLoadRows(sheet,root):[{name:'',unit:'un',qty:1,start:pcpToday(),execStart:'',execDays:1,prepDays:0,fabDays:0,prepUnit:'%',fabUnit:'%',prepQty:100,fabQty:100,local:'',team:'',weight:1}]);
-  const [assets,setAssets]=PCPReact.useState(()=>structuredClone(root?.materials||[]));
-  const [scaffolds,setScaffolds]=PCPReact.useState(()=>{
-    const cycles=root?_F(sheet,root):[];
-    // Keep initial and older standalone scaffold links editable in the same form.
-    if(root?.scaffolding){const t=sheet.tasks.find(t=>t.id===root.scaffolding.taskId);if(t)cycles.push({id:'initial-'+root.id,name:'Andaime inicial',mount:{taskId:t.id,start:t.activeDays[0],end:t.activeDays.at(-1),team:t.responsavel},dismantle:null,blocks:false,followEnd:false});}
-    for(const stage of root?.scaffoldStages||[]){if(stage.cycleId)continue;const t=sheet.tasks.find(t=>t.id===stage.taskId);if(t)cycles.push({id:'existing-'+stage.id,name:stage.scaffoldName||'Andaime',mount:stage.kind==='mount'?{taskId:t.id,start:t.activeDays[0],end:t.activeDays.at(-1),team:t.responsavel}:null,dismantle:stage.kind==='dismantle'?{taskId:t.id,start:t.activeDays[0],end:t.activeDays.at(-1),team:t.responsavel}:null,blocks:false,followEnd:false});}
-    return cycles;
-  });
-  const [resources,setResources]=PCPReact.useState({enabled:false,mode:'add',rows:[]});
-  const [error,setError]=PCPReact.useState(''),[deleting,setDeleting]=PCPReact.useState(deleteRequested);
-  const set=(key,value)=>{if(key==='responsavel')setRows(old=>old.map(row=>row.team===form.responsavel?{...row,team:value}:row));setForm(f=>({...f,[key]:value}));};
-  const update=(index,patch,sequence=false)=>setRows(old=>old.map((row,i)=>i===index?(sequence?pcpSafeSequence(sheet,{...row,...patch}):{...row,...patch}):row));
-  function save(){try{
-    const preview=structuredClone(sheet);const saved=pcpSaveActivity(preview,root?.id,form,structuredClone(rows),structuredClone(assets),structuredClone(scaffolds),resources);
-    if(store.transaction('Atividade e etapas atualizadas.',(_,s)=>{const next=pcpSaveActivity(s,root?.id,form,structuredClone(rows),structuredClone(assets),structuredClone(scaffolds),resources);if(next.scaffolding)delete next.scaffolding;})) {store.open(null);pcpNotice(store,preview,[saved]);}
-  }catch(e){setError(e.message);}}
-  function remove(){const ids=new Set(root?pcpMembers(sheet,root).map(t=>t.id):[]);if(store.transaction('Atividade enviada para a lixeira.',(_,s)=>pcpArchive(s,ids)))store.open(null);}
-  const catalog=[...new Set([...PCP_ASSETS.map(x=>x[0]),...sheet.tasks.map(t=>t.serviceName).filter(Boolean)])];
-  if(deleting)return <Qf title="Excluir atividade e suas etapas?" onClose={()=>setDeleting(false)} footer={<><Button onClick={()=>setDeleting(false)}>Cancelar</Button><Button onClick={remove}>Enviar para lixeira</Button></>}><p>A atividade, suas etapas e apontamentos poderão ser restaurados na lixeira da programação. Andaimes com atividade própria serão mantidos e desvinculados.</p></Qf>;
-  return <Qf title={root?'Editar tudo':'Nova atividade'} subtitle="Ativos, etapas, andaimes e recursos em um único lugar. Datas livres; dependências apenas informam." onClose={()=>store.open(null)} footer={<><Button onClick={()=>store.open(null)}>Cancelar</Button><Button className="pcp-primary" onClick={save}>Salvar programação</Button></>}>
-    <div className="pcp-editor">
-      <datalist id="pcp-asset-catalog">{catalog.map(name=><option value={name} key={name}/>)}</datalist>
-      <datalist id="pcp-unit-catalog">{pcpUnitOptions.map(unit=><option value={unit} key={unit}/>)}</datalist>
-      <div className="pcp-form-grid">
-        <Field label="Nome da atividade"><input value={form.atividade} maxLength={500} onChange={e=>set('atividade',e.target.value)}/></Field>
-        <Field label="Responsável / equipe"><input value={form.responsavel} onChange={e=>set('responsavel',e.target.value)}/></Field>
-        <Field label="Frente"><select value={form.frente} onChange={e=>set('frente',e.target.value)}>{sheet.locations.map(x=><option key={x}>{x}</option>)}</select></Field>
-        <Field label="Disciplina"><select value={form.disciplina} onChange={e=>set('disciplina',e.target.value)}>{sheet.disciplines.map(x=><option key={x}>{x}</option>)}</select></Field>
-        <Field label="Local"><input value={form.localAtividade} onChange={e=>set('localAtividade',e.target.value)}/></Field>
-        <Field label="Quantidade de equipes"><input type="number" min="1" max="10000" value={form.equipes} onChange={e=>set('equipes',e.target.valueAsNumber)}/></Field>
-      </div>
-      <h3>Ativos e programação</h3><p className="helper">Selecione ou escreva o que será trabalhado. Use zero dias nas etapas que não deseja programar agora. Alterar sua duração sugere a sequência; depois você pode editar livremente as datas.</p>
-      {rows.map((row,index)=><section className="pcp-asset-editor" key={row.id||'new-'+index}>
-        <div className="pcp-form-grid">
-          <Field label={`Ativo ${index+1}`}><input list="pcp-asset-catalog" value={row.name} onChange={e=>{const name=e.target.value,unit=PCP_ASSETS.find(x=>x[0]===name)?.[1];update(index,{name,...(!row.id&&unit?{unit}:{})});}} placeholder="Bomba, tubulação, cabos, válvula ou outro"/></Field>
-          <Field label={`Unidade do ativo ${index+1}`}><input list="pcp-unit-catalog" value={row.unit} onChange={e=>update(index,{unit:e.target.value})}/></Field>
-          <Field label={`Quantidade do ativo ${index+1}`}><input type="number" min="0.01" step="0.01" value={row.qty} onChange={e=>update(index,{qty:e.target.valueAsNumber})}/></Field>
-          <Field label={`Início da sequência ${index+1}`}><input type="date" value={row.start} onInput={e=>update(index,{start:e.target.value},true)}/></Field>
-          <Field label={`Equipe do ativo ${index+1}`}><input value={row.team||''} placeholder={form.responsavel} onChange={e=>update(index,{team:e.target.value})}/></Field>
-          <Field label={`Local do ativo ${index+1}`}><input value={row.local||''} placeholder={form.localAtividade} onChange={e=>update(index,{local:e.target.value})}/></Field>
-        </div>
-        <div className="pcp-stages">
-          {['prep','fab','exec'].map(kind=>{
-            const label=kind==='prep'?'Preparação':kind==='fab'?'Fabricação':'Execução / montagem';
-            const duration=kind==='prep'?'prepDays':kind==='fab'?'fabDays':'execDays',start=kind==='exec'?'execStart':kind+'Start';
-            return <div className="pcp-stage-editor" key={kind}><h4>{label}</h4><Field label={`${label} — dias do ativo ${index+1}`}><input type="number" min="0" max="10000" value={row[duration]} onChange={e=>{const value=e.target.valueAsNumber;if(Number.isInteger(value)&&value>=0)update(index,{[duration]:value},true);}}/></Field>
-              {row[duration]>0&&<><Field label={`${label} — início do ativo ${index+1}`}><input type="date" value={row[start]||pcpSafeSequence(sheet,row)[start]||''} onInput={e=>update(index,{[start]:e.target.value})}/></Field>
-                {kind!=='exec'&&<><Field label={`O que será ${kind==='prep'?'preparado':'fabricado'}? Ativo ${index+1}`}><input value={row[kind+'Description']||''} placeholder={row.name||'Descrição opcional'} onChange={e=>update(index,{[kind+'Description']:e.target.value})}/></Field><Field label={`${label} — unidade do ativo ${index+1}`}><input list="pcp-unit-catalog" value={row[kind+'Unit']} onChange={e=>update(index,{[kind+'Unit']:e.target.value})}/></Field><Field label={`${label} — meta do ativo ${index+1}`}><input type="number" min="0.01" step="0.01" value={row[kind+'Qty']} onChange={e=>update(index,{[kind+'Qty']:e.target.valueAsNumber})}/></Field><Field label={`${label} — equipe do ativo ${index+1}`}><input value={row[kind+'Team']||''} placeholder={row.team||form.responsavel} onChange={e=>update(index,{[kind+'Team']:e.target.value})}/></Field></>}
-              </>}
-            </div>;
-          })}
-        </div>
-        <div className="pcp-actions"><Button onClick={()=>update(index,{},true)}>Sugerir sequência</Button>{rows.length>1&&<Button onClick={()=>setRows(old=>old.filter((_,i)=>i!==index))}>Retirar ativo</Button>}</div>
-      </section>)}
-      <Button onClick={()=>setRows(old=>[...old,{name:'',unit:'un',qty:1,start:pcpToday(),execStart:'',execDays:1,prepDays:0,fabDays:0,prepUnit:'%',fabUnit:'%',prepQty:100,fabQty:100,weight:1}])}>+ Adicionar ativo</Button>
-      <details open={assets.length>0}><summary>Ativos adicionais e aplicações já registradas ({assets.length})</summary><p className="helper">Itens do antigo cadastro de materiais, preservados com quantidades e aplicações. Não duplicam o avanço da atividade.</p>
-        {assets.map((asset,index)=><div className="pcp-form-grid" key={asset.id}><Field label={`Ativo adicional ${index+1}`}><input list="pcp-asset-catalog" value={asset.name} onChange={e=>setAssets(old=>old.map((x,i)=>i===index?{...x,name:e.target.value}:x))}/></Field><Field label={`Unidade adicional ${index+1}`}><input value={asset.unit} onChange={e=>setAssets(old=>old.map((x,i)=>i===index?{...x,unit:e.target.value}:x))}/></Field><Field label={`Quantidade adicional ${index+1}`}><input type="number" min="0" step="0.01" value={asset.plannedQty} onChange={e=>setAssets(old=>old.map((x,i)=>i===index?{...x,plannedQty:e.target.valueAsNumber}:x))}/></Field><span>Aplicado: {Object.values(asset.dailyApplied||{}).reduce((a,b)=>a+b,0)} {asset.unit}</span></div>)}
-      </details>
-      <details open={scaffolds.length>0}><summary>Andaimes ({scaffolds.length})</summary><p className="helper">Montagem e desmontagem com datas livres. Sem bloqueio da execução.</p>
-        {scaffolds.map((scaffold,index)=><div className="pcp-asset-editor" key={scaffold.id}><Field label={`Nome do andaime ${index+1}`}><input value={scaffold.name} onChange={e=>setScaffolds(old=>old.map((x,i)=>i===index?{...x,name:e.target.value}:x))}/></Field>
-          {['mount','dismantle'].map(kind=><div className="pcp-form-grid" key={kind}><label><input type="checkbox" checked={!!scaffold[kind]} onChange={e=>setScaffolds(old=>old.map((x,i)=>i===index?{...x,[kind]:e.target.checked?{start:pcpToday(),end:pcpToday(),team:'Equipe de andaime'}:null}:x))}/>{kind==='mount'?'Montagem':'Desmontagem'}</label>{scaffold[kind]&&['start','end','team'].map(field=><Field key={field} label={`${kind==='mount'?'Montagem':'Desmontagem'} ${index+1} — ${field==='start'?'início':field==='end'?'término':'equipe'}`}><input type={field==='team'?'text':'date'} value={scaffold[kind][field]} onChange={e=>setScaffolds(old=>old.map((x,i)=>i===index?{...x,[kind]:{...x[kind],[field]:e.target.value}}:x))}/></Field>)}</div>)}
-          <Button onClick={()=>setScaffolds(old=>old.filter((_,i)=>i!==index))}>Desvincular andaime</Button>
-        </div>)}<Button onClick={()=>setScaffolds(old=>[...old,{id:crypto.randomUUID(),name:'Andaime',mount:{start:pcpToday(),end:pcpToday(),team:'Equipe de andaime'},dismantle:null,blocks:false,followEnd:false}])}>+ Adicionar andaime</Button>
-      </details>
-      <details><summary>Recursos e equipamentos</summary><p className="helper">As reservas existentes são mantidas. Ative abaixo somente se quiser aplicar uma alteração em todos os dias de execução.</p>
-        <label><input type="checkbox" checked={resources.enabled} onChange={e=>setResources(old=>({...old,enabled:e.target.checked}))}/> Alterar reservas ao salvar</label>
-        {resources.enabled&&<><Field label="Como aplicar recursos"><select value={resources.mode} onChange={e=>setResources(old=>({...old,mode:e.target.value}))}><option value="add">Completar reservas</option><option value="replace">Substituir reservas</option><option value="clear">Retirar reservas dos dias sem execução</option></select></Field>
-          {resources.mode!=='clear'&&<>{resources.rows.map((resource,index)=><div className="pcp-form-grid" key={index}><Field label={`Recurso ${index+1}`}><select value={resource.resId} onChange={e=>setResources(old=>({...old,rows:old.rows.map((x,i)=>i===index?{...x,resId:e.target.value}:x)}))}>{sheet.resourcePool.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></Field><Field label={`Turno ${index+1}`}><select value={resource.shift} onChange={e=>setResources(old=>({...old,rows:old.rows.map((x,i)=>i===index?{...x,shift:e.target.value}:x)}))}><option value="FULL">Integral</option><option value="AM">Manhã</option><option value="PM">Tarde</option></select></Field><Field label={`Quantidade do recurso ${index+1}`}><input type="number" min="1" value={resource.qty} onChange={e=>setResources(old=>({...old,rows:old.rows.map((x,i)=>i===index?{...x,qty:e.target.valueAsNumber}:x)}))}/></Field><Button onClick={()=>setResources(old=>({...old,rows:old.rows.filter((_,i)=>i!==index)}))}>Retirar recurso</Button></div>)}<Button disabled={!sheet.resourcePool.length} onClick={()=>setResources(old=>({...old,rows:[...old.rows,{resId:sheet.resourcePool[0].id,shift:'FULL',qty:1}]}))}>+ Adicionar recurso</Button></>}
-        </>}
-      </details>
-      {root&&<details><summary>Histórico e outras ações</summary><div className="pcp-actions"><Button onClick={()=>store.open({kind:'history',taskId:root.id})}>Histórico</Button><Button onClick={()=>store.open({kind:'pause',taskId:root.id})}>Gerenciar pausa</Button><Button onClick={()=>store.open({kind:'photos',taskId:root.id})}>Fotos e local</Button><Button className="pcp-danger" onClick={()=>setDeleting(true)}>Excluir atividade</Button></div><p className="helper">Salve suas alterações antes de abrir outra ação.</p></details>}
-      {error&&<p role="alert" className="resource-warning">{error}</p>}
-      <p className="helper">Apontamentos, aplicações e programação inicial são preservados. As etapas têm avanço próprio e unidades independentes.</p>
-    </div>
-  </Qf>;
 }

@@ -4,7 +4,7 @@
     "esbuild": "0.25.12"
   },
   "name": "pcp-pro",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,0 +1,127 @@
+import {PCP_ASSETS,pcpToday,pcpAdd,pcpDate,pcpRange,pcpExecuted,pcpRemaining,pcpRound} from './model.js';
+
+export const pcpNormalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
+export const pcpTeamName=(number,discipline)=>`Equipe ${String(number).padStart(2,'0')} - ${discipline}`;
+export const pcpTeamId=(number,discipline)=>`team-${pcpNormalize(discipline).replace(/[^a-z0-9]+/g,'-')}-${number}`;
+export function pcpTeams(sheet){
+  const byKey=new Map();
+  for(const team of sheet.planningTeams||[]){const key=pcpNormalize(team.discipline)+':'+team.number;if(!byKey.has(key))byKey.set(key,{...team,name:pcpTeamName(team.number,team.discipline)});}
+  for(const task of sheet.tasks){const match=task.responsavel?.match(/^Equipe\s+(\d+)\s*-\s*(.+)$/i);if(!match||pcpNormalize(match[2])!==pcpNormalize(task.disciplina))continue;const number=Number(match[1]),key=pcpNormalize(task.disciplina)+':'+number;if(!byKey.has(key))byKey.set(key,{id:pcpTeamId(number,task.disciplina),number,discipline:task.disciplina,name:pcpTeamName(number,task.disciplina)});}
+  return [...byKey.values()].sort((a,b)=>a.number-b.number);
+}
+export function pcpNextTeam(sheet,discipline){return Math.max(0,...pcpTeams(sheet).filter(t=>pcpNormalize(t.discipline)===pcpNormalize(discipline)).map(t=>t.number))+1;}
+export function pcpEnsureTeam(sheet,discipline,number){
+  if(!discipline?.trim()||!Number.isInteger(number)||number<1||number>10000)throw Error('Selecione uma disciplina e uma equipe válidas.');
+  const teams=pcpTeams(sheet),existing=teams.find(t=>pcpNormalize(t.discipline)===pcpNormalize(discipline)&&t.number===number);
+  const team=existing||{id:pcpTeamId(number,discipline),discipline,number,name:pcpTeamName(number,discipline)};
+  if(!existing)teams.push(team);sheet.planningTeams=teams;return team;
+}
+export function pcpActivityMembers(sheet,root){return root.serviceGroupId?sheet.tasks.filter(t=>t.serviceGroupId===root.serviceGroupId):[root];}
+export function pcpActivityAssets(sheet,root){
+  if(root?.planningAssets)return structuredClone(root.planningAssets);
+  const result=[];
+  for(const task of root?pcpActivityMembers(sheet,root):[]){
+    const name=task.serviceName?.trim();
+    if((!task.servicePhase||task.servicePhase==='EXECUTION')&&name&&name!==task.atividade&&name!==task.serviceGroupName&&!/^(montagem|execução|preparação|fabricação)\b/i.test(name))result.push({id:'legacy-'+task.id,name,unit:task.unit,qty:task.plannedQty});
+    for(const item of task.materials||[])result.push({id:'application-'+item.id,name:item.name,unit:item.unit,qty:item.plannedQty});
+  }
+  return result;
+}
+export function pcpLoadActivity(sheet,root){
+  const members=root?pcpActivityMembers(sheet,root):[],dates=[...new Set(members.flatMap(t=>t.activeDays))].sort(),start=dates[0]||pcpToday(),end=dates.at(-1)||start;
+  const discipline=root?.disciplina||sheet.disciplines[0],teams=pcpTeams(sheet).filter(t=>pcpNormalize(t.discipline)===pcpNormalize(discipline));
+  const team=teams.find(t=>t.id===root?.planningTeamId||pcpNormalize(t.name)===pcpNormalize(root?.responsavel))||teams[0];
+  const calendar=Object.fromEntries(dates.map(date=>[date,root?.teamBookings?.[date]?.shift||members.find(t=>t.teamBookings?.[date])?.teamBookings[date].shift||root?.planningShift||'FULL']));
+  if(!dates.length)calendar[start]='FULL';
+  const phases={};
+  for(const [kind,phase] of [['prep','PREPARATION'],['fab','FABRICATION']]){
+    const task=members.find(t=>t.servicePhase===phase);phases[kind]={days:task?.planningExecutionScheduled===false?0:task?.activeDays.filter(d=>(task.dailyPlan[d]||0)>0).length||0,description:task?.planningDescription||''};
+  }
+  return {form:{atividade:root?.serviceGroupName||root?.atividade||'',frente:root?.frente||sheet.locations[0],disciplina:discipline,localAtividade:root?.localAtividade||'',supervisor:root?.planningSupervisor||'',foreman:root?.planningForeman||'',teamNumber:team?.number||pcpNextTeam(sheet,discipline),start,end,shift:root?.planningShift||'FULL',plannedQty:root?.plannedQty||100,unit:root?.unit||'%',scheduleChanged:false,shiftChanged:false},calendar,phases,assets:pcpActivityAssets(sheet,root)};
+}
+export function pcpCalendarDates(start,end){
+  if(!pcpDate(start)||!pcpDate(end)||end<start)return [];
+  const dates=[];for(let d=start;d<=end&&dates.length<10000;d=pcpAdd(d))dates.push(d);return dates;
+}
+export function pcpActivityPeriod(members){
+  const dates=[...new Set(members.flatMap(t=>t.activeDays))].sort();return {start:dates[0]||'',end:dates.at(-1)||''};
+}
+export function pcpActivityShift(task,date){return task.teamBookings?.[date]?.shift||task.planningShift||'FULL';}
+export const pcpShiftLabel=shift=>shift==='AM'?'Manhã':shift==='PM'?'Tarde':'Dia inteiro';
+
+export function pcpTeamWarnings(sheet,root){
+  if(!root.planningTeamId)return [];
+  const ours=pcpActivityMembers(sheet,root),dates=new Set(ours.flatMap(t=>t.activeDays)),warnings=[];
+  for(const date of dates){const ownShifts=ours.filter(t=>t.activeDays.includes(date)).map(t=>pcpActivityShift(t,date));
+    for(const other of sheet.tasks){if(ours.some(t=>t.id===other.id)||other.planningTeamId!==root.planningTeamId||!other.activeDays.includes(date))continue;
+      const shift=pcpActivityShift(other,date);if(ownShifts.some(s=>s==='FULL'||shift==='FULL'||s===shift)){warnings.push(`${root.responsavel}: outra atividade em ${date}, ${pcpShiftLabel(shift).toLowerCase()}. Revise a equipe; aviso sem bloqueio.`);break;}
+    }
+  }
+  return [...new Set(warnings)];
+}
+
+// Assets describe what is installed; the activity owns its calendar, crew and stages.
+// Adapters are the original application's storage-compatible planning commands.
+export function pcpSaveActivityForm(sheet,id,form,calendar,phases,assets,scaffolds,resources,adapters){
+  const {createTask,writeDays,writeScaffolds}=adapters;
+  if(!form.atividade.trim())throw Error('Informe o nome da atividade.');
+  if(!form.frente.trim())throw Error('Informe a frente/local da atividade.');
+  if(!sheet.locations.some(name=>pcpNormalize(name)===pcpNormalize(form.frente)))sheet.locations.push(form.frente.trim());
+  if(!pcpDate(form.start)||!pcpDate(form.end)||form.end<form.start)throw Error('Confira início e fim da atividade.');
+  const days=Object.keys(calendar).filter(d=>calendar[d]&&d>=form.start&&d<=form.end).sort();
+  if(!days.length)throw Error('Marque ao menos um dia no calendário rápido.');
+  if(days.some(d=>!['FULL','AM','PM'].includes(calendar[d])))throw Error('Escolha manhã, tarde ou dia inteiro.');
+  const team=pcpEnsureTeam(sheet,form.disciplina,Number(form.teamNumber));
+  const cleanAssets=assets.filter(a=>a.name?.trim()).map(a=>{if(!a.unit?.trim()||!Number.isFinite(Number(a.qty))||Number(a.qty)<=0||Number(a.qty)>1e9)throw Error('Informe unidade e quantidade válidas para cada ativo.');return{id:a.id||crypto.randomUUID(),name:a.name.trim(),unit:a.unit.trim(),qty:Number(a.qty)};});
+  if(!Number.isFinite(Number(form.plannedQty))||Number(form.plannedQty)<=0)throw Error('Confira a meta da atividade.');
+  let root=sheet.tasks.find(t=>t.id===id),members=root?pcpActivityMembers(sheet,root):[],group=root?.serviceGroupId||crypto.randomUUID();
+  const newlyCreated=!root,scheduleChanged=newlyCreated||form.scheduleChanged;
+  const prep=Number(phases.prep.days),fab=Number(phases.fab.days);
+  if(!Number.isInteger(prep)||!Number.isInteger(fab)||prep<0||fab<0)throw Error('Informe dias inteiros para preparação e fabricação.');
+  if(scheduleChanged&&prep+fab>days.length)throw Error(`O período tem ${days.length} dia(s) marcado(s), mas preparação e fabricação usam ${prep+fab}. Marque mais dias ou ajuste as durações.`);
+  const phaseDates={PREPARATION:days.slice(0,prep),FABRICATION:days.slice(prep,prep+fab),EXECUTION:days.slice(prep+fab)};
+  const core={frente:form.frente,disciplina:form.disciplina,localAtividade:form.localAtividade,responsavel:team.name,equipes:1};
+  function metadata(task){
+    if(task.responsavel&&task.responsavel!==team.name&&!task.planningPreviousResponsible)task.planningPreviousResponsible=task.responsavel;
+    Object.assign(task,core,{serviceGroupId:group,serviceGroupName:form.atividade.trim(),planningSupervisor:form.supervisor.trim(),planningForeman:form.foreman.trim(),planningTeamId:team.id,planningShift:form.shift,controlMode:'MANUAL',datesPinned:true});
+    task.serviceDependencies=(task.serviceDependencies||[]).map(link=>({...link,blocksExecution:false}));
+    if(task.scaffolding)task.scaffolding.blocksExecution=false;
+    for(const stage of task.scaffoldStages||[]){stage.blocksExecution=false;stage.followEnd=false;}
+  }
+  function applyPlan(task,selected,qty=task.plannedQty,unit=task.unit){
+    if(qty<pcpExecuted(task)-.009)throw Error('A meta da atividade não pode ser menor que o executado.');
+    if(unit!==task.unit&&pcpExecuted(task)>0)throw Error('Preserve a unidade dos apontamentos já executados.');
+    task.plannedQty=qty;task.unit=unit;
+    if(selected.length){const keep=[...new Set([...selected,...Object.keys(task.dailyExec)])].sort();writeDays(sheet,task,keep,'end');}
+    else {task.dailyPlan={...task.dailyExec};for(const d of Object.keys(task.dailyResources))if(!Object.hasOwn(task.dailyExec,d))delete task.dailyResources[d];for(const d of Object.keys(task.teamBookings||{}))if(!Object.hasOwn(task.dailyExec,d))delete task.teamBookings[d];task.activeDays=[...new Set([...Object.keys(task.dailyExec),...Object.keys(task.dailyProblems),...Object.keys(task.dailyResources)])].sort();}
+    task.planningExecutionScheduled=!!selected.length;
+  }
+  if(!root){root=createTask(sheet,{...core,atividade:form.atividade.trim(),unit:form.unit,plannedQty:Number(form.plannedQty),start:days[0],end:days.at(-1),selectedDays:days});root.servicePhase='EXECUTION';root.serviceGroupId=group;members=[root];}
+  const execution=members.filter(t=>!t.servicePhase||t.servicePhase==='EXECUTION');
+  if(!execution.length)execution.push(root);
+  for(const task of execution){metadata(task);if(task.id===root.id)task.atividade=form.atividade.trim();task.servicePhase='EXECUTION';
+    const qty=task.id===root.id?Number(form.plannedQty):task.plannedQty,unit=task.id===root.id?form.unit:task.unit;
+    if(scheduleChanged||qty!==task.plannedQty||unit!==task.unit)applyPlan(task,scheduleChanged?phaseDates.EXECUTION:task.activeDays.filter(d=>(task.dailyPlan[d]||0)>0),qty,unit);
+  }
+  for(const [kind,phase] of [['prep','PREPARATION'],['fab','FABRICATION']]){
+    let tasks=members.filter(t=>t.servicePhase===phase);
+    if(!tasks.length&&phaseDates[phase].length){const selected=phaseDates[phase];tasks=[createTask(sheet,{...core,atividade:`${kind==='prep'?'Preparação':'Fabricação'} · ${form.atividade.trim()}`,unit:'%',plannedQty:100,start:selected[0],end:selected.at(-1),selectedDays:selected})];}
+    for(const task of tasks){metadata(task);task.servicePhase=phase;task.planningDescription=phases[kind].description.trim();if(scheduleChanged)applyPlan(task,phaseDates[phase]);}
+  }
+  root.planningAssets=cleanAssets;root.planningActivityModel=true;
+  // Do not overwrite historical scaffold quantities or their actual bookings.
+  if(scaffolds){delete root.scaffolding;root.scaffoldStages=[];for(const item of scaffolds){item.blocks=false;item.followEnd=false;}writeScaffolds(sheet,root,scaffolds);}
+  const current=pcpActivityMembers(sheet,root);
+  const prepTask=current.find(t=>t.servicePhase==='PREPARATION'),fabTask=current.find(t=>t.servicePhase==='FABRICATION');
+  for(const task of current){const previous=task.servicePhase==='FABRICATION'?prepTask:task.servicePhase==='EXECUTION'?(fabTask||prepTask):null;
+    const external=(task.serviceDependencies||[]).filter(link=>!current.some(t=>t.id===link.taskId));
+    task.serviceDependencies=previous&&previous.id!==task.id?[...external,{taskId:previous.id,blocksExecution:false}]:external;
+  }
+  for(const task of current){metadata(task);task.teamBookings||={};
+    for(const date of task.activeDays){if(Object.hasOwn(task.dailyExec,date))continue;if(scheduleChanged||form.shiftChanged||!task.teamBookings[date])task.teamBookings[date]={hours:(calendar[date]||form.shift)==='FULL'?6:3,shift:calendar[date]||form.shift};}
+  }
+  if(resources?.enabled)for(const task of execution)for(const date of task.activeDays){if(Object.hasOwn(task.dailyExec,date))continue;if(resources.mode==='clear'){delete task.dailyResources[date];continue;}const reservations=resources.mode==='replace'?[]:structuredClone(task.dailyResources[date]||[]);
+    for(const request of resources.rows){if(!sheet.resourcePool.some(r=>r.id===request.resId)||!Number.isInteger(request.qty)||request.qty<1)throw Error('Confira o recurso e a quantidade.');const shift=calendar[date]||form.shift,count=reservations.filter(r=>r.resId===request.resId&&r.shift===shift).length;for(let i=count;i<request.qty;i++)reservations.push({resId:request.resId,shift});}task.dailyResources[date]=reservations;
+  }
+  return root;
+}

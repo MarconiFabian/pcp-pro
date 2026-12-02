@@ -1,4 +1,4 @@
-# PCP PRO 4.6
+# PCP PRO 4.7
 
 Aplicativo de programação de atividades e recursos, recuperado da versão 4.5 do projeto Modernizar Programa de Atividades.
 
@@ -37,6 +37,8 @@ A configuração necessária para ativar o Google está em `supabase/GOOGLE_LOGI
 
 As fontes da programação estão em `planning/ui.jsx` e `planning/model.js`; os estilos ficam em `planning/planning.css`. O arquivo `planning/legacy-runtime.js` preserva a distribuição original e seus comandos de armazenamento, execução e exportação. O build aplica as adaptações verificadas e gera `planning/app.js`.
 
+O formulário atual está em `planning/activity.jsx`, com as regras de calendário, equipes e ativos em `planning/activity-model.js`.
+
 As fontes da integração estão em `cloud/`, a estrutura do banco em `supabase/` e os testes em `tests/`.
 
 ```sh
@@ -53,10 +55,16 @@ O arquivo `index.html` carrega `planning/app.js`, os estilos e a integração de
 
 ## Programação livre
 
-- Use **zero dias** para não programar uma etapa agora. Um dia de preparação e um de fabricação ocupam dois dias; execução só ocupa dias quando informada.
+- **Editar tudo** mantém o calendário rápido visível: marque dias e escolha manhã, tarde ou dia inteiro por dia. Início, fim e turno padrão ficam no cabeçalho da atividade.
+- Supervisor, Equipe e Encarregado são campos separados. O cadastro de equipes tem numeração única por disciplina, como **Equipe 01 - Mecânica**; atividades reutilizam o mesmo cadastro. Sobreposição no mesmo turno gera aviso, mantendo a programação livre.
+- **Frente** é a área/local da atividade (por exemplo HT ou Tancagem). **Local** é a coordenada dentro da área (por exemplo HT - 2º piso).
+- Preparação e fabricação são etapas da atividade, uma vez por atividade. Ativos guardam somente identificação, unidade e quantidade, compartilhando equipe, local e período da atividade. As quantidades dos ativos não mudam automaticamente a meta nem a execução já registrada.
+- Os cards exibem local, início/fim, equipe e turno; o efeito glass é mantido nos painéis, calendário, formulário e cartões.
+
+- Use **zero dias** para não programar preparação ou fabricação. Os dias marcados após essas etapas ficam para a execução. Se preparação e fabricação ocuparem todos os dias marcados, não haverá um dia extra de execução.
 - Arraste o nome da atividade para deslocar suas etapas pendentes mantendo o espaçamento. Arraste um cartão de dia para mover somente seu saldo. No celular, selecione e use **Mover seleção**.
 - **Reprogramar atrasadas para hoje** só roda ao clicar. Respeita fins de semana e exceções do calendário e preserva datas com apontamento real. Etapas concluídas não são movidas.
 - Ao selecionar uma atividade, suas etapas são selecionadas. Também é possível selecionar dias individualmente.
 - Excluir uma atividade envia seus dados completos para a lixeira da planilha. Retirar dias elimina somente a previsão pendente, deixando o saldo a programar. **Ctrl+Z** também desfaz a última operação nesta sessão.
-- Aplicações do antigo cadastro de materiais continuam guardadas em **Ativos adicionais e aplicações já registradas**, no mesmo editor. Não são convertidas em execução nem duplicadas.
+- Aplicações do antigo cadastro de materiais continuam preservadas no documento e no histórico; seus itens são aproveitados na lista de ativos sem conversão em execução. Etapas e apontamentos antigos são mantidos ao editar os novos campos.
 - Preparação, fabricação e andaimes não bloqueiam apontamentos e não forçam outras datas. Pausas explicitamente registradas e validações de quantidade/unidade executada continuam protegidas.
