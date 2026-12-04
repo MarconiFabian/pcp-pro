@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {splitAsset,assetDayStats,distributeAsset,assetInput,setAssetPlan} from '../planning/asset-model.js';
+const days=['2026-12-03','2026-12-04','2026-12-05'];
+const fixture=()=>({serviceName:'Válvula',unit:'un',plannedQty:10,planningAssetWhole:true,dailyPlan:splitAsset(10,days,{},true),dailyExec:{},dailyResources:{},dailyProblems:{},activeDays:[...days],baselinePlan:splitAsset(10,days,{},true)});
+test('ten valves are distributed as 4, 3 and 3 without fractional units',()=>assert.deepEqual(Object.values(splitAsset(10,days,{},true)),[4,3,3]));
+test('one hundred metres close exactly with cent precision',()=>assert.deepEqual(Object.values(splitAsset(100,days,{},false)),[33.34,33.33,33.33]));
+test('half shifts receive half of a full day share',()=>assert.deepEqual(Object.values(splitAsset(100,days,{[days[0]]:'AM',[days[1]]:'PM',[days[2]]:'FULL'})),[25,25,50]));
+test('fewer pieces than days leave explicit zero goals without inventing pieces',()=>assert.deepEqual(Object.values(splitAsset(2,days,{},true)),[1,1,0]));
+test('pointing one day changes only that day color',()=>{const t=fixture();t.dailyExec[days[0]]=2;assert.equal(assetDayStats(t,[days[0]]).stage,'middle');assert.equal(assetDayStats(t,[days[1]]).stage,'zero');assert.equal(assetDayStats(t,[days[2]]).stage,'zero');t.dailyExec[days[0]]=4;assert.equal(assetDayStats(t,[days[0]]).stage,'complete');});
+test('redistributing a partially executed day keeps actual and baseline and moves only the balance',()=>{const t=fixture();t.dailyExec[days[0]]=2;const baseline=JSON.stringify(t.baselinePlan);distributeAsset(t,days,{}, {from:days[0]});assert.equal(t.dailyExec[days[0]],2);assert.equal(t.dailyPlan[days[0]],2);assert.equal(Object.values(t.dailyPlan).reduce((a,b)=>a+b,0),10);assert.equal(JSON.stringify(t.baselinePlan),baseline);});
+test('daily percent points to the same quantity and indivisible fractions are rejected',()=>{const t=fixture();assert.equal(assetInput(t,days[0],50,'percent'),2);assert.equal(assetInput(t,days[0],2,'quantity'),2);assert.throws(()=>assetInput(t,days[0],12.5,'percent'),/inteira/);});
+test('manual daily goals cannot silently exceed the total or actual',()=>{const t=fixture();t.dailyExec[days[0]]=2;assert.throws(()=>setAssetPlan(t,days[0],1),/executado/);assert.throws(()=>setAssetPlan(t,days[1],10),/soma/);assert.throws(()=>setAssetPlan(t,days[1],1.5),/quantidade/);});

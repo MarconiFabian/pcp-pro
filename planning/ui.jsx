@@ -1,3 +1,15 @@
+export {WorkforcePage,PeopleImport,WorkforceTeamEditor,WorkforceIcon} from './workforce.jsx';
+import {workforceConflicts} from './workforce-model.js';
+export {ProjectWorkSettings,LaborDayEditor,LaborDayLink} from './labor.jsx';
+export {ProductivityEditor} from './productivity.jsx';
+export {AssetDayRouter} from './asset-day.jsx';
+export {StockPage,StockEditor,StockImport,StockIcon} from './stock.jsx';
+export {captureExecution} from './stock-model.js';
+export {PlanningShare} from './share.jsx';
+export {ProjectSelector,ProjectEditor,ProjectsPage,projectContext} from './project.jsx';
+export {createProject,createSchedule,syncProjectCatalogs} from './project-model.js';
+import {AssetTotals} from './asset-day.jsx';
+import {assetTasks,assetDayStats} from './asset-model.js';
 import {ActivityEditor,saveActivityForm} from './activity.jsx';
 export {ActivityEditor,saveActivityForm};
 import {pcpActivityAssets,pcpActivityPeriod,pcpShiftLabel,pcpActivityShift} from './activity-model.js';
@@ -13,17 +25,20 @@ function Field({label,children}){return <label className="pcp-field"><span>{labe
 function Button({children,onClick,...props}){return <button type="button" onClick={onClick} {...props}>{children}</button>;}
 function pcpMembers(sheet,task){return task.serviceGroupId?sheet.tasks.filter(t=>t.serviceGroupId===task.serviceGroupId):[task];}
 function pcpRoot(sheet,task){return task.serviceGroupId?sheet.tasks.find(t=>t.serviceGroupId===task.serviceGroupId&&(!t.servicePhase||t.servicePhase==='EXECUTION'))||task:task;}
-function pcpStats(tasks){return pcpActivityPercent(tasks);}
+function pcpStats(tasks){const individual=assetTasks(tasks);return pcpActivityPercent(individual.length?individual:tasks);}
+const pcpAssetFmt=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 function pcpLabel(task){return task.planningDescription||PCP_PHASES[task.servicePhase]||(/andaime/i.test(task.disciplina)?task.atividade: 'Execução');}
 function pcpNotice(store,sheet,tasks){const warnings=[...new Set(tasks.flatMap(t=>pcpWarnings(sheet,sheet.tasks.find(x=>x.id===t.id)||t)))];if(warnings.length)store.notify(warnings[0]);const conflicts=Uc(sheet);if(conflicts.length)store.notify(`Revisar disponibilidade: ${conflicts[0].res.name} em ${conflicts[0].iso}. Aviso sem bloqueio.`);}
 
 export function Timeline({compact=false}){
-  const {sheet,data,store,focusDate,focusTarget}=G();
+  const {sheet,data,store,focusDate,focusTarget,projectSheets}=G();
+  const peopleConflicts=workforceConflicts(projectSheets);
   const [selected,setSelected]=PCPReact.useState(new Set());
   const [moveDate,setMoveDate]=PCPReact.useState(pcpToday());
   const [confirm,setConfirm]=PCPReact.useState(null);
   const [trash,setTrash]=PCPReact.useState(false);
   const [traces,setTraces]=PCPReact.useState(false);
+  const [totals,setTotals]=PCPReact.useState(null),[assetFilter,setAssetFilter]=PCPReact.useState('');
   const [filters,setFilters]=PCPReact.useState(false);
   const drag=PCPReact.useRef(null),dragEnded=PCPReact.useRef(false),grid=PCPReact.useRef(null);
   PCPReact.useEffect(()=>{setSelected(new Set());setConfirm(null);},[sheet.id]);
@@ -59,8 +74,10 @@ export function Timeline({compact=false}){
   function openDay(task,date){if(!dragEnded.current){pcpNotice(store,sheet,[task]);store.open({kind:'day',taskId:task.id,iso:date});}}
   const title=compact?'Programação & Gantt':'Programação de atividades';
   return <section className="pcp-planning" ref={grid} aria-label={title}>
+    {!!peopleConflicts.length&&<div className="pcp-person-warning" role="status">{peopleConflicts.length} aviso(s) de sobreposição de pessoas neste projeto. A programação continua livre. <button onClick={()=>store.setView('workforce')}>Conferir efetivo</button></div>}
     <div className="pcp-heading"><h2>{title}</h2><div className="pcp-actions">
       <Button onClick={()=>store.open({kind:'activity'})}>+ Nova atividade</Button>
+      <Button onClick={()=>store.open({kind:'share'})}>Copiar para WhatsApp</Button>
       {compact&&<Button onClick={()=>store.setView('gantt')}>Expandir</Button>}
       <Button onClick={()=>{store.patch({...Lc,filterFrom:pcpToday(),filterTo:''});}}>Hoje</Button>
       <Button onClick={()=>{store.patch({...Lc});store.focusTask(rows[0]?.id);}}>Todo o período</Button>
@@ -72,7 +89,7 @@ export function Timeline({compact=false}){
       <label><input type="checkbox" checked={sheet.includeWeekends} onChange={e=>store.transaction('Calendário atualizado.',(_,s)=>{s.includeWeekends=e.target.checked;})}/> Fins de semana</label>
       <label><input type="checkbox" checked={traces} onChange={e=>setTraces(e.target.checked)}/> Mostrar histórico no calendário</label>
       <div className="pcp-segment"><Button aria-pressed={data.viewScale==='daily'} onClick={()=>store.patch({viewScale:'daily'})}>Dia</Button><Button aria-pressed={data.viewScale==='weekly'} onClick={()=>store.patch({viewScale:'weekly'})}>Semana</Button></div>
-      <span>{rows.length} atividades / {filtered.length} etapas</span>
+      <span>{rows.length} atividades / {filtered.length} etapas</span><Field label="Filtrar ativos nos cards"><input value={assetFilter} onChange={e=>setAssetFilter(e.target.value)} placeholder="Todos os ativos"/></Field>
     </div>
     <PCPProgressLegend/>
     {filters&&<div className="pcp-filter-grid">
@@ -88,7 +105,7 @@ export function Timeline({compact=false}){
       <Button onClick={()=>move(liveSelected.size?liveSelected:new Set(sheet.tasks.map(t=>pcpKey(t.id))),pcpToday(),true)}>{liveSelected.size?'Reprogramar selecionadas atrasadas para hoje':'Reprogramar todas as atrasadas para hoje'}</Button>
       {!!liveSelected.size&&<><Field label="Mover para"><input type="date" value={moveDate} onInput={e=>setMoveDate(e.target.value)}/></Field><Button onClick={()=>move(liveSelected,moveDate)}>Mover seleção</Button><Button onClick={askDelete}>Excluir seleção</Button><Button onClick={()=>setSelected(new Set())}>Limpar seleção</Button></>}
     </div>
-    {rows.length&&columns.length?<PCPGrid rows={rows} columns={columns} rowKey={r=>r._rowKey} compact={compact} metaWidth={280} mobileMetaWidth={180} rowHeight={122} leadingLabel="ATIVIDADE / LOCAL / PERÍODO / EQUIPE" referenceDate={pcpToday()} focusToken={focusDate} focusRowKey={rows.find(r=>r._members.some(t=>t.id===focusTarget?.taskId))?._rowKey}
+    {rows.length&&columns.length?<PCPGrid rows={rows} columns={columns} rowKey={r=>r._rowKey} compact={compact} metaWidth={280} mobileMetaWidth={180} rowHeight={rows.some(r=>assetTasks(r._members).length)?158:122} leadingLabel="ATIVIDADE / LOCAL / PERÍODO / EQUIPE" referenceDate={pcpToday()} focusToken={focusDate} focusRowKey={rows.find(r=>r._members.some(t=>t.id===focusTarget?.taskId))?._rowKey}
       renderMeta={row=>{
         const keys=row._members.map(t=>pcpKey(t.id)),pct=pcpStats(row._members),late=row._members.some(t=>pcpPending(t).some(x=>x.date<pcpToday()));
         const pendingKeys=new Set(row._members.map(t=>pcpKey(t.id)));
@@ -97,7 +114,7 @@ export function Timeline({compact=false}){
           <div className="pcp-meta-info" title={`${row.frente} · ${row.localAtividade}`}>{row.frente} · {row.localAtividade||'Coordenada a informar'}</div>
           <div className="pcp-card-period">{U(pcpActivityPeriod(row._members).start)} – {U(pcpActivityPeriod(row._members).end)} · {new Set(row._members.flatMap(t=>t.activeDays.map(d=>pcpActivityShift(t,d)))).size>1?'Turnos variados':pcpShiftLabel(pcpActivityShift(row._members.find(t=>t.activeDays.length)||row,(row._members.find(t=>t.activeDays.length)||row).activeDays[0]))}</div>
           <div className="pcp-meta-info" title={`Supervisor: ${row.planningSupervisor||'—'} · Encarregado: ${row.planningForeman||'—'}`}>{row.responsavel||'Equipe a definir'}</div>
-          <div className="pcp-meta-bottom"><span className={late?'pcp-late':''}>{pct>=100?'Concluída':late?'Atrasada':pct>0?'Em andamento':'A iniciar'}</span><Button onClick={()=>store.open({kind:'activity',taskId:row.id})}>Editar tudo</Button><details><summary aria-label={`Mais opções de ${row.atividade}`}>⋯</summary><div className="pcp-menu"><Button onClick={()=>store.open({kind:'history',taskId:row.id})}>Histórico</Button><Button onClick={()=>store.open({kind:'pause',taskId:row.id})}>Pausa</Button><Button onClick={()=>store.open({kind:'photos',taskId:row.id})}>Fotos e local</Button></div></details></div>
+          <div className="pcp-asset-totals">{assetTasks(row._members).filter(t=>!assetFilter||t.serviceName.toLocaleLowerCase("pt-BR").includes(assetFilter.toLocaleLowerCase("pt-BR"))).slice(0,2).map(t=><div key={t.id} title={`${t.serviceName}: executado ${pcpExecuted(t)} de ${t.plannedQty} ${t.unit}`}><span>{t.serviceName}</span><b>{t.planningAssetDisplay==="percent"?`${pcpAssetFmt(pcpRound(pcpExecuted(t)/t.plannedQty*100))}%`:`${pcpAssetFmt(pcpExecuted(t))}/${pcpAssetFmt(t.plannedQty)} ${t.unit}`}</b></div>)}{!!assetTasks(row._members).length&&<Button onClick={()=>setTotals(row.id)}>Ver {assetTasks(row._members).length} ativo(s)</Button>}</div><div className="pcp-meta-bottom"><span className={late?'pcp-late':''}>{pct>=100?'Concluída':late?'Atrasada':pct>0?'Em andamento':'A iniciar'}</span><Button onClick={()=>store.open({kind:'activity',taskId:row.id})}>Editar tudo</Button><Button onClick={()=>store.open({kind:'productivity',taskId:row.id})}>HH / índice</Button><details><summary aria-label={`Mais opções de ${row.atividade}`}>⋯</summary><div className="pcp-menu"><Button onClick={()=>store.open({kind:'history',taskId:row.id})}>Histórico</Button><Button onClick={()=>store.open({kind:'pause',taskId:row.id})}>Pausa</Button><Button onClick={()=>store.open({kind:'photos',taskId:row.id})}>Fotos e local</Button></div></details></div>
         </div>;
       }}
       renderCell={(row,column)=>{
@@ -105,18 +122,19 @@ export function Timeline({compact=false}){
           const days=column.days.filter(d=>task.activeDays.includes(d.iso)&&((task.dailyPlan[d.iso]||0)>.009||Object.hasOwn(task.dailyExec||{},d.iso))).map(d=>d.iso);
           return data.viewScale==='weekly'?(days.length?[{task,date:days[0],days}]:[]):days.map(date=>({task,date,days:[date]}));
         });
-        const day=column.days[0].iso;
+        const day=column.days[0].iso;const visibleEntries=entries.filter(({task})=>!assetFilter||!task.planningAssetId||task.serviceName.toLocaleLowerCase('pt-BR').includes(assetFilter.toLocaleLowerCase('pt-BR')));
         return <div className="pcp-day" onDragOver={e=>{if(drag.current){e.preventDefault();e.dataTransfer.dropEffect='move';}}} onDrop={e=>drop(e,day)}>
-          {entries.length?entries.map(({task,date,days})=>{
+          {entries.length?entries.filter(({task})=>!assetFilter||!task.planningAssetId||task.serviceName.toLocaleLowerCase("pt-BR").includes(assetFilter.toLocaleLowerCase("pt-BR"))).slice(0,2).map(({task,date,days})=>{
             const key=pcpKey(task.id,date),keys=days.map(d=>pcpKey(task.id,d)),hasExecution=days.some(d=>Object.hasOwn(task.dailyExec||{},d)),exec=hasExecution?pcpRound(days.reduce((sum,d)=>sum+(task.dailyExec[d]||0),0)):undefined,planned=pcpRound(days.reduce((sum,d)=>sum+(task.dailyPlan[d]||0),0)),pending=pcpPending(task).filter(d=>days.includes(d.date)).reduce((sum,d)=>sum+d.qty,0);
-            return <div key={key} className={`pcp-day-card pcp-phase-${task.servicePhase||'EXECUTION'}`} data-progress-stage={pcpProgressStage(W(task).pct)} draggable={pending>.009&&data.viewScale==='daily'} onDragStart={e=>{e.stopPropagation();beginDrag(e,new Set([key]));}} onDragEnd={endDrag}>
+            return <div key={key} className={`pcp-day-card pcp-phase-${task.servicePhase||'EXECUTION'}`} data-progress-stage={assetDayStats(task,days).stage} draggable={pending>.009&&data.viewScale==='daily'} onDragStart={e=>{e.stopPropagation();beginDrag(e,new Set([key]));}} onDragEnd={endDrag}>
               <input type="checkbox" aria-label={`Selecionar ${pcpLabel(task)} de ${task.serviceName||task.atividade} em ${date}`} checked={keys.every(k=>liveSelected.has(k))||liveSelected.has(pcpKey(task.id))} onChange={e=>toggleDays(task,keys,e.target.checked)}/>
-              <Button title={`${pcpLabel(task)} · ${task.atividade}\n${task.frente} · ${task.localAtividade}\n${date} · ${pcpShiftLabel(pcpActivityShift(task,date))}: programado ${planned} ${task.unit}; executado ${exec??0} ${task.unit}`} onClick={()=>data.viewScale==='weekly'?store.open({kind:'week',taskId:task.id,column}):openDay(task,date)}><span>{PCP_PHASES[task.servicePhase]||(/andaime/i.test(task.disciplina)?'Andaime':'Execução')}</span><b>{exec!==undefined?'E '+exec:planned}<small> {task.unit}</small></b><small className="pcp-day-shift">{pcpActivityShift(task,date)==='AM'?'Manhã':pcpActivityShift(task,date)==='PM'?'Tarde':'Integral'}</small></Button>
+              <Button title={`${pcpLabel(task)} · ${task.atividade}\n${task.frente} · ${task.localAtividade}\n${date} · ${pcpShiftLabel(pcpActivityShift(task,date))}: programado ${planned} ${task.unit}; executado ${exec??0} ${task.unit}`} onClick={()=>data.viewScale==='weekly'?store.open({kind:'week',taskId:task.id,column}):openDay(task,date)}><span>{task.planningAssetId?task.serviceName:PCP_PHASES[task.servicePhase]||(/andaime/i.test(task.disciplina)?'Andaime':'Execução')}</span><b>{task.planningAssetId?(task.planningAssetDisplay==='percent'?`${pcpAssetFmt(assetDayStats(task,days).pct)}%`:`${pcpAssetFmt(exec??0)}/${pcpAssetFmt(planned)}`):(exec!==undefined?'E '+exec:planned)}<small> {task.planningAssetDisplay==='percent'&&task.planningAssetId?'':task.unit}</small></b><small className="pcp-day-shift">{pcpActivityShift(task,date)==='AM'?'Manhã':pcpActivityShift(task,date)==='PM'?'Tarde':'Integral'}</small></Button>
             </div>;
           }):<Button className="pcp-empty-day" aria-label={`Programar ${row.atividade} em ${day}`} onClick={()=>store.open({kind:'schedule-day',taskId:row.id,iso:day})}>{traces&&row._members.some(t=>t.reprogrammedDays?.includes(day))?'↪':'·'}</Button>}
-        </div>;
+        {visibleEntries.length>2&&<Button className="pcp-more-assets" onClick={()=>openDay(visibleEntries.find(e=>e.task.planningAssetId)?.task||row,day)}>+{visibleEntries.length-2} itens</Button>}</div>;
       }}/>:<p className="helper">Nenhuma atividade ou data com estes filtros. Use “Todo o período” ou crie uma atividade.</p>}
     <p className="pcp-help">Arraste a atividade para mover sua sequência pendente; arraste um dia para mover somente seu saldo. Clique no dia para apontar execução. O executado permanece na data real.</p>
+    {totals&&<AssetTotals tasks={assetTasks(sheet.tasks.filter(t=>t.serviceGroupId===sheet.tasks.find(t=>t.id===totals)?.serviceGroupId))} onClose={()=>setTotals(null)} onEdit={()=>{setTotals(null);store.open({kind:"activity",taskId:totals});}}/>}
     {confirm&&<Qf title="Excluir seleção?" onClose={()=>setConfirm(null)} footer={<><Button onClick={()=>setConfirm(null)}>Cancelar</Button><Button className="pcp-danger" onClick={applyDelete}>Confirmar exclusão</Button></>}>
       <p>{wholeIds.size} atividade(s)/etapa(s) serão enviadas para a lixeira. Os vínculos externos serão retirados e poderão ser recuperados ao restaurar.</p><p>{dayKeys.size} dia(s) selecionado(s): somente a programação pendente será retirada. Apontamentos reais ficam preservados.</p><p>A retirada de dias deixa saldo a programar. A meta total não será reduzida.</p>
     </Qf>}

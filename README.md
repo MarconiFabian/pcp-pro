@@ -1,4 +1,17 @@
-# PCP PRO 4.7
+# PCP PRO 4.7.5
+
+## Avanço por ativo
+
+Esta versão inclui avanço por ativo, projetos, equipes, jornada, produtividade e controle nominal de efetivo.
+
+- Em **Editar tudo**, selecione **Controlar programação e avanço por ativo**. Informe nome, unidade e quantidade total de cada ativo. A opção **Indivisível** distribui peças inteiras; metros e outras medidas divisíveis usam duas casas decimais.
+- O calendário permanece na atividade. Cada ativo recebe uma distribuição própria nos dias de execução, ponderada pelo turno: manhã/tarde têm metade do peso de um dia inteiro. Preparação e fabricação continuam uma vez por atividade.
+- Clique em um card diário para abrir todos os ativos daquele dia. Informe quantidade ou **% da meta do dia**; campo vazio preserva o apontamento anterior. A entrada representa o total executado naquele dia, não um acréscimo ao valor já salvo.
+- O card diário mostra **executado/programado**, na unidade de cada ativo. Sua cor usa somente o percentual daquele dia. Dias sem execução continuam cinza. A exibição pode ser alterada para porcentagem por ativo.
+- O card principal mostra os totais acumulados dos dois primeiros ativos e permite abrir a lista completa. O percentual geral usa os pesos dos ativos, sem somar unidades diferentes. O filtro de ativos e o botão **+ itens** mantêm o tamanho dos cards com listas maiores.
+- **Distribuir saldo nos dias restantes** solicita confirmação, preserva execução e linha de base e substitui somente as previsões do período escolhido. Dias já apontados mantêm a quantidade realmente executada; o saldo é distribuído nos dias sem apontamento.
+- Registros antigos com execução agregada de vários ativos permanecem no modo anterior: o aplicativo não infere a qual ativo pertence o avanço histórico. Quantidades e unidades executadas são protegidas durante a edição.
+- Os novos apontamentos usam os mesmos registros de programação, histórico, backup, recursos e sincronização existentes. Não houve alteração de banco ou de autenticação.
 
 Aplicativo de programação de atividades e recursos, recuperado da versão 4.5 do projeto Modernizar Programa de Atividades.
 
@@ -69,3 +82,54 @@ O arquivo `index.html` carrega `planning/app.js`, os estilos e a integração de
 - Excluir uma atividade envia seus dados completos para a lixeira da planilha. Retirar dias elimina somente a previsão pendente, deixando o saldo a programar. **Ctrl+Z** também desfaz a última operação nesta sessão.
 - Aplicações do antigo cadastro de materiais continuam preservadas no documento e no histórico; seus itens são aproveitados na lista de ativos sem conversão em execução. Etapas e apontamentos antigos são mantidos ao editar os novos campos.
 - Preparação, fabricação e andaimes não bloqueiam apontamentos e não forçam outras datas. Pausas explicitamente registradas e validações de quantidade/unidade executada continuam protegidas.
+## Controle de Quantitativos
+
+O menu **Controle de Quantitativos** cadastra quantitativos por tipo, identificação/fluido, frente, local, trecho e unidade. Tipos e unidades são livres. O botão **Levantamento de tubulação** permite revisar e cadastrar os 45 quantitativos positivos da imagem enviada, sem sobrescrever cadastros existentes ou atribuir execução fictícia.
+
+Em **Editar tudo**, selecione a origem do ativo após escolher frente e local e informe a quantidade desta equipe. O calendário e os avanços individuais existentes são reutilizados. O saldo é derivado dos apontamentos reais e das quantidades diárias ainda pendentes, sem descontar execução duas vezes. Cancelar dias libera a previsão, e atividades na lixeira não consomem saldo; restaurar recupera o vínculo. Excesso de programação e prazo são avisos, sem forçar datas.
+
+Cards de ativos exibem executado, programado pendente e disponível com uma barra segmentada. A evolução por área admite vários locais e mantém quantidades separadas por tipo e unidade, com percentual geral calculado por pesos de esforço configuráveis. A linha do tempo permite abrir o avanço ou a edição da atividade. Os novos apontamentos preservam equipe, supervisor e encarregado; registros anteriores sem essas informações são identificados como não registrados. Revisões de quantitativo/prazo e correções de execução preservam histórico.
+
+Os novos campos usam o documento e o backup existentes, sem migração de banco ou publicação. Os dados são preservados na programação e no backup.
+
+## Copiar para WhatsApp
+
+Na programação, **Copiar para WhatsApp** abre uma prévia com períodos do dia, semana completa (segunda a domingo), a partir de hoje, mês e intervalo livre. Os filtros próprios incluem supervisor, encarregado, equipe, frente e local. É possível gerar uma mensagem por equipe e escolher a mensagem para copiar. O texto destaca o saldo diário pendente, preserva ativos e unidades separados, inclui etapas, turnos, responsáveis e reservas de apoio. Realizado/concluídas, observações e avanço acumulado são opções. O botão copia o texto para a área de transferência; se o navegador negar acesso, a prévia pode ser selecionada e copiada manualmente. Não há envio ou integração com o WhatsApp.
+
+## Projetos e programações
+
+O seletor **Projeto** e o botão **Novo projeto** representam a obra inteira. Dentro dela, o seletor **Programação deste projeto** e **Nova programação** organizam os planejamentos. O menu **Projetos** lista as obras e suas programações. Novos projetos começam sem atividades, equipes, equipamentos ou quantitativos herdados de outra obra. As planilhas antigas são preservadas, cada uma em um projeto independente; importações antigas sem vínculo também recebem um projeto próprio, sem tentar adivinhar agrupamentos.
+
+Programações do mesmo projeto compartilham locais, disciplinas, equipes, frota e cadastros de quantitativos. A execução e as datas pertencem a cada programação. O Controle de Quantitativos consolida as reservas e a execução de todas as programações do projeto; cada lançamento identifica sua programação e abre o apontamento original. Os cadastros de outros projetos não são alterados. O backup completo inclui todos os projetos; o backup em Cadastros contém o projeto atual. As mensagens para WhatsApp identificam o projeto e a programação ativa.
+
+As mensagens para WhatsApp apresentam primeiro a ação e a meta diária em linguagem direta (ex.: “Montar 17 m de tubulação — AID”). A data aparece uma vez por dia, nomes iguais de projeto e programação não se repetem e local/turno/equipe vêm abaixo da instrução. Metas cadastradas em % são identificadas em pontos percentuais; escopos sem ativo identificado recebem aviso de revisão. O texto não inventa serviço, converte unidades ou arredonda as quantidades do planejamento.
+
+## Equipe, jornada, HHT e produtividade
+
+Em **Editar tudo → Formação da equipe e jornada**, informe função, número de pessoas e classificação entre produção direta e apoio. O catálogo inicial reúne 39 funções sem repetições e aceita novas funções. A formação pode ser salva no cadastro da equipe para reutilização. Supervisor e encarregado não são contados como efetivo apenas pelo preenchimento dos nomes.
+
+O botão **Jornada** ao lado do projeto configura horas por pessoa/dia, inicialmente 6 h. Cada atividade aceita uma jornada própria, inclusive fracionada, até 24 h; manhã e tarde usam metade da jornada inteira. A atividade conserva a jornada programada quando o padrão do projeto muda. Sem equipe formada, datas, responsáveis e quantidades continuam disponíveis, sem estimar HHT ou produtividade por HH.
+
+No card principal, **HH / índice** permite manter as datas e calcular a produtividade necessária, manter o índice e calcular produção/término, ou definir a duração em dias de trabalho. A prévia compara quantidades antes/depois antes de aplicar. Índices podem ser informados em unidade/HH ou HH/unidade. Para vários ativos, as parcelas de HH não podem superar 100%. O ajuste do dia fica no apontamento diário em **Índice / prazo deste dia**, com redistribuição do saldo pelas datas existentes ou pelo índice dos outros dias. Ajustes pontuais não alteram a jornada e o índice gerais da atividade.
+
+No avanço diário, expanda **Equipe e horas realmente trabalhadas** e confirme pessoas e horas reais, com jornada por função ou um valor aplicado a todas. O HHT é registrado uma única vez por atividade/dia, mesmo com vários ativos. Para índices individuais, distribua os HH entre os serviços; sem rateio, o HHT fica na atividade e nenhum índice individual é inventado. O índice acumulado usa somente quantidades e HH dos dias com rateio. Produção direta e apoio são discriminados. Correções das horas mantêm histórico.
+
+Os recálculos preservam execução, horas confirmadas e linha de base. Datas de outros ativos, preparação e fabricação não são movidas pelo cálculo de um serviço. Reservas de apoio fora das novas datas permanecem com aviso para revisão. A mensagem para WhatsApp pode incluir a formação e os HH previstos, sem duplicar o efetivo entre ativos.
+
+Fontes: `planning/labor-model.js`, `planning/labor.jsx`, `planning/productivity-model.js` e `planning/productivity.jsx`. Os campos utilizam o documento existente, sem alteração de estrutura do banco.
+
+O cálculo de índice reaproveita a formação da atividade ou, em registros sem formação própria, a equipe vinculada no mesmo projeto. Formações explicitamente vazias e ajustes por dia são respeitados. A tela identifica a origem do efetivo. Sem índice previamente informado, quantidades e HH programados geram uma previsão inicial editável; esse índice calculado do planejamento não representa produtividade já realizada. Sem efetivo ou rateio suficiente, o sistema informa a ausência de dados e não estima pessoas pelo nome da atividade.
+
+## Sugestões de nomes por projeto
+
+Ao salvar em Nova atividade ou Editar tudo, nomes de atividade, supervisor, encarregado, frente, local, ativo livre e unidade ficam disponíveis para reutilização por sugestões enquanto se digita. Os valores já existentes nas programações também alimentam as sugestões. Locais são filtrados pela frente. Os campos continuam livres e selecionar um nome não preenche outros dados nem altera atividades anteriores. A memória acompanha o backup e as programações do mesmo projeto, inclusive após editar ou remover a atividade de origem; outros projetos mantêm suas próprias sugestões. Cancelar um formulário não cadastra os nomes digitados.
+
+## Efetivo e equipes
+
+O menu lateral **Efetivo e equipes** oferece o modelo Excel em `templates/efetivo-pcp-pro.xlsx`, importação com prévia e confirmação, cadastro de pessoas, formação de equipes, disponibilidade por dia e avisos de sobreposição. O modelo contém **Nome, Matrícula e Função**. Matrículas são texto para preservar zeros à esquerda; registros existentes são atualizados pela matrícula. Homônimos com matrículas diferentes são permitidos. Duplicidades na planilha e campos obrigatórios ausentes impedem uma importação parcial. Também é possível importar CSV com os mesmos cabeçalhos.
+
+Em **Formar equipe**, escolha a disciplina, o número, os integrantes e o supervisor/encarregado habituais. Em **Editar tudo**, selecionar essa equipe carrega pessoas, funções e responsáveis. Os integrantes podem ser ajustados somente naquela atividade, e o HHT previsto é calculado pela formação nominal e pela jornada. A programação guarda cópias dos nomes, matrículas e funções; editar a equipe ou reimportar pessoas não altera o histórico das atividades já salvas. Supervisor e encarregado só contam como efetivo se também forem selecionados como integrantes.
+
+Os avisos comparam matrícula, data e turno em todas as programações do projeto. Manhã e tarde em atividades diferentes não se sobrepõem; dia inteiro sobreposto à manhã ou tarde gera aviso. Vários ativos e etapas da mesma atividade não repetem a alocação da pessoa. O aviso aparece na programação e em **Avisos de conflito**, sem impedir o salvamento. Arrastar ou reprogramar atividades atualiza os avisos a partir das novas datas. Equipes por quantidade continuam disponíveis para atividades sem integrantes identificados.
+
+O cadastro nominal acompanha o documento, backup e sincronização autenticada já existentes em `pcp_workspaces`; não é publicado no código do site e não exige nova tabela ou alteração de permissões no banco. Sem login, fica salvo no navegador como os demais dados. A importação é lida no navegador. O limite de arquivo é 10 MB; o limite de sincronização da conta continua sendo o existente.
