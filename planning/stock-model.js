@@ -1,9 +1,10 @@
+import {archivedExecutions} from './project-model.js';
 import {pcpRound,pcpExecuted,pcpDate} from './model.js';
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
 export const stockKey=a=>[a.type,a.fluid,a.front,a.local,a.tag,a.unit].map(norm).join('|');
 export const stockLabel=a=>[a.type,a.fluid,a.tag].filter(Boolean).join(' · ');
 export const stockArea=a=>[a.front,a.local].filter(Boolean).join(' · ');
-export function stockTasks(sheet,id){return sheet.tasks.filter(t=>t.planningStockId===id);}
+export function stockTasks(sheet,id){return [...sheet.tasks,...archivedExecutions(sheet)].filter(t=>t.planningStockId===id);}
 export function stockBalance(sheet,asset){
  const tasks=stockTasks(sheet,asset.id),executed=pcpRound(tasks.reduce((n,t)=>n+pcpExecuted(t),0));
  const pending=pcpRound(tasks.reduce((n,t)=>n+Object.entries(t.dailyPlan).reduce((s,[d,q])=>s+Math.max(0,q-(t.dailyExec[d]||0)),0),0));
@@ -39,6 +40,6 @@ export function captureExecution(task,date,qty){
  task.planningExecutionPeople=JSON.stringify(people);task.planningExecutionHistory=JSON.stringify(history);
 }
 export function stockEvents(sheet,asset){
- return stockTasks(sheet,asset.id).flatMap(t=>{const people=JSON.parse(t.planningExecutionPeople||'{}');return [...new Set([...Object.keys(t.dailyPlan),...Object.keys(t.dailyExec)])].sort().filter(d=>(t.dailyPlan[d]||0)>0||(t.dailyExec[d]||0)>0).map(date=>({taskId:t.id,sheetId:t.planningSheetId,originalId:t.planningOriginalId??t.id,date,activity:t.serviceGroupName||t.atividade,team:t.responsavel||'Equipe a definir',supervisor:t.planningSupervisor||'Não informado',planned:t.dailyPlan[date]||0,executed:t.dailyExec[date]||0,pending:Math.max(0,(t.dailyPlan[date]||0)-(t.dailyExec[date]||0)),people:people[date]||null}));});
+ return stockTasks(sheet,asset.id).flatMap(t=>{const people=JSON.parse(t.planningExecutionPeople||'{}');return [...new Set([...Object.keys(t.dailyPlan),...Object.keys(t.dailyExec)])].sort().filter(d=>(t.dailyPlan[d]||0)>0||(t.dailyExec[d]||0)>0).map(date=>({archived:t.planningArchived,taskId:t.id,sheetId:t.planningSheetId,originalId:t.planningOriginalId??t.id,date,activity:t.serviceGroupName||t.atividade,team:t.responsavel||'Equipe a definir',supervisor:t.planningSupervisor||'Não informado',planned:t.dailyPlan[date]||0,executed:t.dailyExec[date]||0,pending:Math.max(0,(t.dailyPlan[date]||0)-(t.dailyExec[date]||0)),people:people[date]||null}));});
 }
 export function areaProgress(sheet,assets){const weight=assets.reduce((n,a)=>n+a.weight,0);return weight?pcpRound(assets.reduce((n,a)=>n+Math.min(100,stockBalance(sheet,a).pct)*a.weight,0)/weight):0;}

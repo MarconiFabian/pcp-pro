@@ -1,13 +1,17 @@
 export {WorkforcePage,PeopleImport,WorkforceTeamEditor,WorkforceIcon} from './workforce.jsx';
+export {TeamMapPage,TeamMapIcon} from './team-map.jsx';
 import {workforceConflicts} from './workforce-model.js';
 export {ProjectWorkSettings,LaborDayEditor,LaborDayLink} from './labor.jsx';
 export {ProductivityEditor} from './productivity.jsx';
 export {AssetDayRouter} from './asset-day.jsx';
 export {StockPage,StockEditor,StockImport,StockIcon} from './stock.jsx';
+export {captureDayTargets,dayTarget} from './day-target.js';
+export {reportTotals,reportCurve,exportActivityFields} from './report-model.js';
+import {progressMembers} from './report-model.js';
 export {captureExecution} from './stock-model.js';
 export {PlanningShare} from './share.jsx';
 export {ProjectSelector,ProjectEditor,ProjectsPage,projectContext} from './project.jsx';
-export {createProject,createSchedule,syncProjectCatalogs} from './project-model.js';
+export {createProject,createSchedule,syncProjectCatalogs,copySchedulePlan,clearCopiedExecution,projectScope,archivedExecutions} from './project-model.js';
 import {AssetTotals} from './asset-day.jsx';
 import {assetTasks,assetDayStats} from './asset-model.js';
 import {ActivityEditor,saveActivityForm} from './activity.jsx';
@@ -25,7 +29,7 @@ function Field({label,children}){return <label className="pcp-field"><span>{labe
 function Button({children,onClick,...props}){return <button type="button" onClick={onClick} {...props}>{children}</button>;}
 function pcpMembers(sheet,task){return task.serviceGroupId?sheet.tasks.filter(t=>t.serviceGroupId===task.serviceGroupId):[task];}
 function pcpRoot(sheet,task){return task.serviceGroupId?sheet.tasks.find(t=>t.serviceGroupId===task.serviceGroupId&&(!t.servicePhase||t.servicePhase==='EXECUTION'))||task:task;}
-function pcpStats(tasks){const individual=assetTasks(tasks);return pcpActivityPercent(individual.length?individual:tasks);}
+function pcpStats(tasks){return pcpActivityPercent(progressMembers(tasks));}
 const pcpAssetFmt=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 function pcpLabel(task){return task.planningDescription||PCP_PHASES[task.servicePhase]||(/andaime/i.test(task.disciplina)?task.atividade: 'Execução');}
 function pcpNotice(store,sheet,tasks){const warnings=[...new Set(tasks.flatMap(t=>pcpWarnings(sheet,sheet.tasks.find(x=>x.id===t.id)||t)))];if(warnings.length)store.notify(warnings[0]);const conflicts=Uc(sheet);if(conflicts.length)store.notify(`Revisar disponibilidade: ${conflicts[0].res.name} em ${conflicts[0].iso}. Aviso sem bloqueio.`);}
@@ -78,6 +82,7 @@ export function Timeline({compact=false}){
     <div className="pcp-heading"><h2>{title}</h2><div className="pcp-actions">
       <Button onClick={()=>store.open({kind:'activity'})}>+ Nova atividade</Button>
       <Button onClick={()=>store.open({kind:'share'})}>Copiar para WhatsApp</Button>
+      <Button onClick={()=>store.setView('team-map')}>Mapa de Equipes</Button>
       {compact&&<Button onClick={()=>store.setView('gantt')}>Expandir</Button>}
       <Button onClick={()=>{store.patch({...Lc,filterFrom:pcpToday(),filterTo:''});}}>Hoje</Button>
       <Button onClick={()=>{store.patch({...Lc});store.focusTask(rows[0]?.id);}}>Todo o período</Button>
@@ -125,7 +130,7 @@ export function Timeline({compact=false}){
         const day=column.days[0].iso;const visibleEntries=entries.filter(({task})=>!assetFilter||!task.planningAssetId||task.serviceName.toLocaleLowerCase('pt-BR').includes(assetFilter.toLocaleLowerCase('pt-BR')));
         return <div className="pcp-day" onDragOver={e=>{if(drag.current){e.preventDefault();e.dataTransfer.dropEffect='move';}}} onDrop={e=>drop(e,day)}>
           {entries.length?entries.filter(({task})=>!assetFilter||!task.planningAssetId||task.serviceName.toLocaleLowerCase("pt-BR").includes(assetFilter.toLocaleLowerCase("pt-BR"))).slice(0,2).map(({task,date,days})=>{
-            const key=pcpKey(task.id,date),keys=days.map(d=>pcpKey(task.id,d)),hasExecution=days.some(d=>Object.hasOwn(task.dailyExec||{},d)),exec=hasExecution?pcpRound(days.reduce((sum,d)=>sum+(task.dailyExec[d]||0),0)):undefined,planned=pcpRound(days.reduce((sum,d)=>sum+(task.dailyPlan[d]||0),0)),pending=pcpPending(task).filter(d=>days.includes(d.date)).reduce((sum,d)=>sum+d.qty,0);
+            const key=pcpKey(task.id,date),keys=days.map(d=>pcpKey(task.id,d)),hasExecution=days.some(d=>Object.hasOwn(task.dailyExec||{},d)),exec=hasExecution?pcpRound(days.reduce((sum,d)=>sum+(task.dailyExec[d]||0),0)):undefined,planned=assetDayStats(task,days).planned,pending=pcpPending(task).filter(d=>days.includes(d.date)).reduce((sum,d)=>sum+d.qty,0);
             return <div key={key} className={`pcp-day-card pcp-phase-${task.servicePhase||'EXECUTION'}`} data-progress-stage={assetDayStats(task,days).stage} draggable={pending>.009&&data.viewScale==='daily'} onDragStart={e=>{e.stopPropagation();beginDrag(e,new Set([key]));}} onDragEnd={endDrag}>
               <input type="checkbox" aria-label={`Selecionar ${pcpLabel(task)} de ${task.serviceName||task.atividade} em ${date}`} checked={keys.every(k=>liveSelected.has(k))||liveSelected.has(pcpKey(task.id))} onChange={e=>toggleDays(task,keys,e.target.checked)}/>
               <Button title={`${pcpLabel(task)} · ${task.atividade}\n${task.frente} · ${task.localAtividade}\n${date} · ${pcpShiftLabel(pcpActivityShift(task,date))}: programado ${planned} ${task.unit}; executado ${exec??0} ${task.unit}`} onClick={()=>data.viewScale==='weekly'?store.open({kind:'week',taskId:task.id,column}):openDay(task,date)}><span>{task.planningAssetId?task.serviceName:PCP_PHASES[task.servicePhase]||(/andaime/i.test(task.disciplina)?'Andaime':'Execução')}</span><b>{task.planningAssetId?(task.planningAssetDisplay==='percent'?`${pcpAssetFmt(assetDayStats(task,days).pct)}%`:`${pcpAssetFmt(exec??0)}/${pcpAssetFmt(planned)}`):(exec!==undefined?'E '+exec:planned)}<small> {task.planningAssetDisplay==='percent'&&task.planningAssetId?'':task.unit}</small></b><small className="pcp-day-shift">{pcpActivityShift(task,date)==='AM'?'Manhã':pcpActivityShift(task,date)==='PM'?'Tarde':'Integral'}</small></Button>

@@ -23,10 +23,16 @@ export function crewOf(t,date,sheet){return crewSource(sheet,t,date).rows;}
 export function dayHours(t,date){return t.teamBookings?.[date]?.hours??workHours(t.planningHours,6)*(['AM','PM'].includes(t.teamBookings?.[date]?.shift||t.planningShift)? .5:1);}
 export function crewHH(rows,hours=6,basis='total'){return pcpRound(rows.filter(r=>basis!=='direct'||r.kind!=='support').reduce((n,r)=>n+r.count*(r.hours??hours),0));}
 export function plannedHH(t,date,basis='total',sheet){const rows=crewOf(t,date,sheet);return rows.length?crewHH(rows,dayHours(t,date),basis):null;}
-export function plannedProductivity(sheet,t,{date,basis=t.planningProductivityBasis||'total',share=t.planningLaborShare}={}){
- const services=groupMembers(sheet,t).filter(x=>!x.servicePhase||x.servicePhase==='EXECUTION');const fraction=share??(services.length===1?100:0);if(!(fraction>0&&fraction<=100))return null;
+export function plannedProductivity(sheet,t,{date,basis,share}={}){
+ const services=groupMembers(sheet,t).filter(x=>!x.servicePhase||x.servicePhase==='EXECUTION');
+ const defaultShare=t.planningLaborShare??(services.length===1?100:0);
+ const overrides=JSON.parse(t.planningRateByDay||'{}');
  const dates=(date?[date]:Object.keys(t.dailyPlan||{})).filter(d=>t.dailyPlan[d]>0);if(!dates.length)return null;
- let qty=0,hh=0;for(const d of dates){const h=plannedHH(t,d,basis,sheet);if(h===null||h<=0)return null;qty+=t.dailyPlan[d];hh+=h*fraction/100;}return hh>0?{qty:pcpRound(qty),hh:pcpRound(hh),rate:qty/hh}:null;
+ let qty=0,hh=0;for(const d of dates){const day=overrides[d];
+ const fraction=share??day?.share??defaultShare;
+ const h=plannedHH(t,d,basis??day?.basis??t.planningProductivityBasis??'total',sheet);
+ if(h===null||h<=0||!(fraction>0&&fraction<=100))return null;
+ qty+=t.dailyPlan[d];hh+=h*fraction/100;}return hh>0?{qty:pcpRound(qty),hh:pcpRound(hh),rate:qty/hh}:null;
 }
 export function laborRecord(sheet,t,date){return (sheet.planningLabor||[]).find(r=>r.groupId===laborGroup(t)&&r.date===date);}
 export function dayLocked(sheet,t,date){return Object.hasOwn(t.dailyExec||{},date)||!!laborRecord(sheet,t,date);}
@@ -37,8 +43,8 @@ export function saveLabor(sheet,t,date,rows,allocations={}){
  sheet.planningLabor||=[];sheet.planningLabor=old?sheet.planningLabor.map(r=>r.id===old.id?record:r):[...sheet.planningLabor,record];sheet.planningLaborHistory=JSON.stringify([...JSON.parse(sheet.planningLaborHistory||'[]'),{before:old||null,after:record}]);return record;
 }
 export function actualHH(sheet,t,date,basis='total'){const record=laborRecord(sheet,t,date);if(!record)return null;return crewHH(JSON.parse(record.crew),6,basis);}
-export function assetActualIndex(sheet,t,date){const record=laborRecord(sheet,t,date);if(!record)return null;const allocations=JSON.parse(record.allocations),hh=allocations[String(t.id)];if(!hh)return null;const qty=t.dailyExec?.[date]||0;return {hh,qty,productivity:pcpRound(qty/hh),consumption:qty>0?pcpRound(hh/qty):null};}
-export function assetActualSummary(sheet,t){let hh=0,qty=0,coveredDays=0;for(const date of new Set((sheet.planningLabor||[]).filter(r=>r.groupId===laborGroup(t)).map(r=>r.date))){const index=assetActualIndex(sheet,t,date);if(index){hh+=index.hh;qty+=index.qty;coveredDays++;}}return hh>0?{hh:pcpRound(hh),qty:pcpRound(qty),coveredDays,productivity:pcpRound(qty/hh),consumption:qty>0?pcpRound(hh/qty):null}:null;}
+export function assetActualIndex(sheet,t,date){const record=laborRecord(sheet,t,date);if(!record)return null;const allocations=JSON.parse(record.allocations),hh=allocations[String(t.id)];if(!hh)return null;const qty=t.dailyExec?.[date]||0;return {hh,qty,productivity:qty/hh,consumption:qty>0?hh/qty:null};}
+export function assetActualSummary(sheet,t){let hh=0,qty=0,coveredDays=0;for(const date of new Set((sheet.planningLabor||[]).filter(r=>r.groupId===laborGroup(t)).map(r=>r.date))){const index=assetActualIndex(sheet,t,date);if(index){hh+=index.hh;qty+=index.qty;coveredDays++;}}return hh>0?{hh:pcpRound(hh),qty:pcpRound(qty),coveredDays,productivity:qty/hh,consumption:qty>0?hh/qty:null}:null;}
 export function laborSummary(sheet,t){const members=groupMembers(sheet,t),dates=[...new Set(members.flatMap(x=>x.activeDays||[]))],records=(sheet.planningLabor||[]).filter(r=>r.groupId===laborGroup(t));const actual=pcpRound(records.reduce((n,r)=>n+crewHH(JSON.parse(r.crew)),0));return {people:crewOf(t,undefined,sheet).reduce((n,r)=>n+r.count,0),planned:dates.some(d=>crewOf(t,d,sheet).length)?pcpRound(dates.reduce((n,d)=>n+(plannedHH(t,d,'total',sheet)||0),0)):null,actual:records.length?actual:null,unconfirmed:dates.filter(d=>members.some(x=>Object.hasOwn(x.dailyExec||{},d))&&!records.some(r=>r.date===d)).length};}
 export function applyFormation(sheet,root,form,calendar,{newlyCreated=false}={}){
  const members=groupMembers(sheet,root),rows=form.crew===undefined?crewOf(root,undefined,sheet):cleanCrew(form.crew),hours=workHours(form.hours,form.projectHours??root.planningHours??6),hoursChanged=hours!==(root.planningHours??6);

@@ -6,12 +6,21 @@ export const taskPeople=t=>JSON.parse(t.planningPeople||'[]');
 export function crewFromPeople(people){return cleanCrew(people.map(p=>({role:p.role,count:1,kind:p.kind||'direct'})));}
 export function importPeople(sheet,rows,{apply=false}={}){
  const header=rows[0]?.map(v=>text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
- const keys=['nome','matricula','funcao'],columns=keys.map(k=>header?.indexOf(k));if(columns.some(i=>i===undefined||i<0))throw Error('Use as colunas Nome, Matrícula e Função na primeira linha.');
+ const keys=['nome','matricula','funcao'],columns=keys.map(k=>header?.indexOf(k));if(columns.some(i=>i===undefined||i<0))throw Error('Use as colunas Matrícula, Nome e Função na primeira linha.');
  if(keys.some(k=>header.filter(v=>v===k).length!==1))throw Error('Há cabeçalhos repetidos na planilha.');
  const existing=projectPeople(sheet),seen=new Set(),errors=[],preview=[];
  rows.slice(1).forEach((row,i)=>{if(!row.some(v=>text(v)))return;const [name,registration,rawRole]=columns.map(c=>text(row[c])),role=roleName(rawRole),key=personKey(registration);if(!name||!registration||!role){errors.push(`Linha ${i+2}: preencha nome, matrícula e função.`);return;}if(name.length>300||registration.length>100||role.length>200){errors.push(`Linha ${i+2}: nome, matrícula ou função muito longos.`);return;}if(seen.has(key)){errors.push(`Linha ${i+2}: matrícula ${registration} repetida na planilha.`);return;}seen.add(key);const old=existing.find(p=>personKey(p.registration)===key);preview.push({id:old?.id||crypto.randomUUID(),name,registration,role,kind:old?.kind||'direct',status:!old?'Novo':old.name!==name||old.role!==role?'Atualizar':'Sem alteração'});});
  if(!preview.length&&!errors.length)errors.push('A planilha não contém pessoas preenchidas.');
- if(apply){if(errors.length)throw Error(errors[0]);const next=new Map(existing.map(p=>[personKey(p.registration),p]));for(const {status,...person} of preview)next.set(personKey(person.registration),person);sheet.planningPeople=JSON.stringify([...next.values()]);sheet.planningRoles=[...new Set([...(sheet.planningRoles||[]),...preview.map(p=>p.role)])];}
+ if(apply){if(errors.length)throw Error(errors[0]);const next=new Map(existing.map(p=>[personKey(p.registration),p]));for(const {status,...person} of preview)next.set(personKey(person.registration),person);sheet.planningPeople=JSON.stringify([...next.values()]);
+ if (sheet.planningTeams) {
+   const peopleById = new Map([...next.values()].map(person => [person.id, person]));
+   sheet.planningTeams = sheet.planningTeams.map(team => {
+     if (!team.memberIds) return team;
+     const people = JSON.parse(team.memberIds).map(id => peopleById.get(id)).filter(Boolean);
+     return {...team, crew: JSON.stringify(crewFromPeople(people))};
+   });
+ }
+ sheet.planningRoles=[...new Set([...(sheet.planningRoles||[]),...preview.map(p=>p.role)])];}
  return {preview,errors};
 }
 export function teamPeople(sheet,team){const ids=JSON.parse(team?.memberIds||'[]'),people=projectPeople(sheet);return ids.map(id=>people.find(p=>p.id===id)).filter(Boolean);}

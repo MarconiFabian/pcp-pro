@@ -5,9 +5,11 @@ import vm from 'node:vm';
 import {pcpArchive,pcpMove,pcpKey,pcpRestore} from '../planning/model.js';
 import {pcpEnsureTeam,pcpTeamWarnings,pcpLoadActivity} from '../planning/activity-model.js';
 import {saveStock,stockBalance,stockEvents} from '../planning/stock-model.js';
-import {createProject,createSchedule} from '../planning/project-model.js';
-import {saveLabor,laborSummary} from '../planning/labor-model.js';
+import {createProject,createSchedule,projectScope} from '../planning/project-model.js';
+import {saveLabor,laborSummary,assetActualIndex,plannedHH} from '../planning/labor-model.js';
 import {recalculateProductivity} from '../planning/productivity-model.js';
+import {assetDayStats,assetInput} from '../planning/asset-model.js';
+import {addTeamMap,saveTeamPositions,teamMapAgenda,teamMapConflicts} from '../planning/team-map-model.js';
 import {projectSuggestions} from '../planning/suggestions-model.js';
 import {importPeople,projectPeople,saveWorkforceTeam,teamPeople,taskPeople,workforceConflicts} from '../planning/workforce-model.js';
 
@@ -64,7 +66,7 @@ function runtime(){
  const cut=code.lastIndexOf('HF().catch(');assert.ok(cut>0);
  const sandbox={console,Intl,Date,Math,Map,Set,WeakMap,WeakSet,Promise,URL,URLSearchParams,TextEncoder,TextDecoder,AbortController,structuredClone,crypto:globalThis.crypto,setTimeout,clearTimeout,setInterval,clearInterval,navigator:{userAgent:'Planning test'},document:{createElement:()=>({relList:{supports:()=>true}})},window:{},self:{}};
  vm.createContext(sandbox);
- vm.runInContext(code.slice(0,cut)+';globalThis.api={PCPPlanning,DP,W,lu,Ul,ql,Vl,El,FP,Dl,initial:td.getSnapshot().data};',sandbox);
+ vm.runInContext(code.slice(0,cut)+';globalThis.api={PCPPlanning,DP,W,lu,Ul,ql,Vl,El,FP,Dl,rl,il,GP,nl,Uc,initial:td.getSnapshot().data};',sandbox);
  return sandbox.api;
 }
 function fixture(){const api=runtime(),data=structuredClone(api.initial),s=data.sheets[0];data.sheets=[s];s.tasks=[];return {api,data,s};}
@@ -176,4 +178,148 @@ test('removing and restoring an unexecuted asset preserves valid links and the a
  const owner=api.PCPPlanning.saveActivityForm(s,undefined,{...activityForm,assetTracking:true},activityCalendar,ph,usedAssets,[],resources),loaded=pcpLoadActivity(s,owner);
  const saved=api.PCPPlanning.saveActivityForm(s,owner.id,loaded.form,loaded.calendar,loaded.phases,[loaded.assets[1]],[],resources);assert.equal(s.tasks.filter(t=>t.planningAssetId).length,1);assert.doesNotThrow(()=>api.Ul(s));
  pcpRestore(s,s.planningTrash.at(-1).id);assert.equal(pcpLoadActivity(s,saved).assets.length,2);assert.doesNotThrow(()=>api.Ul(s));
+});
+
+test('one activity keeps the same weighted progress in the card, dashboard and curve',()=>{
+ const {api,s}=fixture(),date='2026-12-02';
+ const make=(asset,qty,weight,unit)=>({id:asset,name:asset,qty,weight,unit});
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,{...activityForm,assetTracking:true},activityCalendar,
+  {prep:{days:0,description:''},fab:{days:0,description:''}},
+  [make('Tubulação',120,9,'m'),make('Válvula',2,1,'un')],[],resources);
+ api.FP(s,root,date,120,'','','none','');
+ const report=api.rl(s);
+ assert.equal(report.activities,1);
+ assert.equal(report.average,90);
+ assert.equal(api.il(s).at(-1).executed,90);
+ assert.equal(report.units.length,2);
+ const base=api.GP(s)['Base atividades'],headers=base[3],row=base[4];
+ assert.equal(row[headers.indexOf('SUPERVISOR')],'Ana');
+ assert.equal(row[headers.indexOf('ENCARREGADO')],'Paulo');
+ assert.equal(row[headers.indexOf('ATIVIDADE / SERVIÇO')],'Tubulação');
+});
+
+test('native backup keeps the original daily target and the actual index stays precise',()=>{
+ const {api,s,data}=fixture(),date='2026-12-02',crew=[{role:'Encanador',count:4,kind:'direct'}];
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,{...activityForm,assetTracking:true,crew},
+  activityCalendar,{prep:{days:0,description:''},fab:{days:0,description:''}},
+  [{id:'pipe',name:'Tubulação',qty:120,unit:'m'}],[],resources);
+ const target=root.dailyPlan[date];
+ api.FP(s,root,date,1,'','','none','');
+ saveLabor(s,root,date,[{role:'Encanador',count:50,hours:6}],{[root.id]:300});
+ recalculateProductivity(s,root.id,{mode:'keepRate',from:date,hours:8,rate:1,share:100,crew});
+ const saved=api.lu(data).sheets[0],task=saved.tasks.find(t=>t.id===root.id);
+ assert.equal(task.dailyPlan[date],1);
+ assert.equal(assetDayStats(task,[date]).planned,target);
+ assert.equal(assetInput(task,date,50,'percent'),target/2);
+ assert.equal(assetActualIndex(saved,task,date).productivity,1/300);
+});
+
+test('a moved pending day carries its actual planning overrides',()=>{
+ const {api,s}=fixture(),from='2026-12-02',to='2026-12-07';
+ const task=api.DP(s,{...form,unit:'m',plannedQty:24,start:from,end:from,selectedDays:[from]});
+ task.teamBookings={[from]:{shift:'AM',hours:3}};
+ task.planningCrew=JSON.stringify([{role:'Encanador',count:4}]);
+ task.planningCrewByDay=JSON.stringify({[from]:[{role:'Encanador',count:2}]});
+ task.planningRateByDay=JSON.stringify({[from]:{rate:2,share:100}});
+ pcpMove(s,new Set([pcpKey(task.id,from)]),to);
+ assert.equal(plannedHH(task,to,'total',s),6);
+ assert.equal(task.teamBookings[to].shift,'AM');
+ assert.equal(JSON.parse(task.planningRateByDay)[to].rate,2);
+ assert.equal(JSON.parse(task.planningCrewByDay)[from],undefined);
+});
+
+test('two overlapping assets cannot claim 160 percent of the same crew on one date',()=>{
+ const {api,s}=fixture(),date='2026-12-02',crew=[{role:'Encanador',count:4,kind:'direct'}];
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,{...activityForm,assetTracking:true,crew},
+  activityCalendar,{prep:{days:0,description:''},fab:{days:0,description:''}},
+  ['a','b'].map(id=>({id,name:id,unit:'m',qty:120})),[],resources);
+ const other=s.tasks.find(t=>t.id!==root.id);
+ root.planningLaborShare=20;
+ other.planningLaborShare=20;
+ const options={mode:'dayRate',date,from:date,hours:3,rate:1,share:80,crew,settlement:'keepDates'};
+ recalculateProductivity(s,root.id,options);
+ const before=JSON.stringify(s);
+ assert.throws(()=>recalculateProductivity(s,other.id,options),/supera 100%/);
+ assert.equal(JSON.stringify(s),before);
+});
+
+test('archived quantities persist and a copied schedule does not double count actual work or reserve stock',()=>{
+ const {api,s,data}=fixture(),date='2026-12-02';
+ const stock=saveStock(s,{type:'Cabo',front:'Tancagem',local:activityForm.localAtividade,unit:'m',qty:100,weight:1});
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,{...activityForm,assetTracking:true},
+  activityCalendar,{prep:{days:0,description:''},fab:{days:0,description:''}},
+  [{id:'cable',stockId:stock.id,name:'Cabo',unit:'m',qty:40}],[],resources);
+ api.FP(s,root,date,10,'','','none','');
+ const copy=api.PCPPlanning.copySchedulePlan(s);
+ copy.id='copy';
+ data.sheets.push(copy);
+ assert.equal(stockBalance(projectScope(data,s),stock).executed,10);
+ assert.equal(stockBalance(projectScope(data,s),stock).pending,30);
+ pcpArchive(s,new Set([root.id]));
+ assert.equal(stockBalance(projectScope(data,s),stock).executed,10);
+ assert.equal(stockBalance(projectScope(data,s),stock).available,90);
+ pcpRestore(s,s.planningTrash[0].id);
+ assert.equal(stockBalance(projectScope(data,s),stock).executed,10);
+});
+
+test('a shared crane warns across schedules in the same project',()=>{
+ const {api,s,data}=fixture(),date='2026-12-02';
+ s.resourcePool=[{id:'crane',name:'Guindaste',qty:1}];
+ const task=api.DP(s,{...form,unit:'m',plannedQty:24,start:date,end:date,selectedDays:[date]});
+ task.dailyResources[date]=[{resId:'crane',shift:'FULL'}];
+ const other=structuredClone(s);
+ other.id='other';
+ data.sheets.push(other);
+ assert.equal(api.Uc(s).length,0);
+ assert.equal(api.Uc(projectScope(data,s,{includeArchived:false})).length,2);
+ other.tasks[0].dailyResources[date][0].shift='PM';
+ task.dailyResources[date][0].shift='AM';
+ assert.equal(api.Uc(projectScope(data,s,{includeArchived:false})).length,0);
+});
+
+test('an existing front is reused on save and legacy spelling matches the native filter',()=>{
+ const {api,s,data}=fixture();
+ if (!s.locations.includes('HT')) s.locations.push('HT');
+ const task=api.PCPPlanning.saveActivityForm(s,undefined,{...activityForm,frente:'  ht  '},
+  activityCalendar,{prep:{days:0,description:''},fab:{days:0,description:''}},[],[],resources);
+ assert.equal(task.frente,'HT');
+ task.frente=' ht ';
+ const found=api.nl(s,{...data,searchQuery:'',filterFrente:'HT',filterDisciplina:'ALL',filterResponsible:'ALL',
+  filterStatus:'ALL',filterFrom:'',filterTo:'',filterAlert:'ALL'});
+ assert.equal(found.length,1);
+});
+
+test('team maps survive native backup with project, date and shift isolation',()=>{
+ const {api,s,data}=fixture(),date='2026-12-02';
+ const project=data.projects.find(item=>item.id===s.projectId);
+ const image={image:'data:image/png;base64,YQ==',width:1,height:1};
+ const ht=addTeamMap(project,{...image,name:'HT · 2º piso'});
+ const tank=addTeamMap(project,{...image,name:'Tancagem'});
+ const team={teamId:'team-1',name:'Equipe 01 - Mecânica',x:.25,y:.5};
+ saveTeamPositions(project,ht.id,date,'AM',[team],'[]');
+ const noon=teamMapConflicts(project.planningMaps,tank.id,date,'PM',[team]);
+ assert.deepEqual(noon,[]);
+ const full=teamMapConflicts(project.planningMaps,tank.id,date,'FULL',[team]);
+ assert.deepEqual(full,[{teamId:team.teamId,plant:ht.name,shift:'AM'}]);
+ assert.deepEqual(teamMapConflicts(project.planningMaps,tank.id,'2026-12-03','FULL',[team]),[]);
+ assert.throws(()=>saveTeamPositions(project,ht.id,date,'AM',[],'[]'),/posições salvas mudaram/);
+ saveTeamPositions(project,tank.id,date,'FULL',[team]);
+ const other=createProject(data,{name:'Projeto isolado',start:date});
+ const restored=api.lu(data);
+ assert.equal(restored.projects.find(item=>item.id===other.id).planningMaps,undefined);
+ assert.equal(JSON.stringify(restored.projects.find(item=>item.id===project.id).planningMaps),JSON.stringify(project.planningMaps));
+});
+
+test('map agenda shows a multi-asset activity once and respects shifts and named leaders',()=>{
+ const {api,s}=fixture(),date='2026-12-02';
+ const owner=api.PCPPlanning.saveActivityForm(s,undefined,{...activityForm,assetTracking:true},activityCalendar,
+  {prep:{days:0,description:''},fab:{days:0,description:''}},
+  [{id:'pipe',name:'Tubulação',unit:'m',qty:120},{id:'valve',name:'Válvula',unit:'un',qty:12}],[],resources);
+ const team=s.planningTeams.find(item=>item.id===owner.planningTeamId);
+ assert.equal(teamMapAgenda([s],team,date,'PM').length,0);
+ const agenda=teamMapAgenda([s],team,date,'AM');
+ assert.equal(agenda.length,1);
+ assert.equal(agenda[0].supervisor,'Ana');
+ assert.equal(agenda[0].foreman,'Paulo');
+ assert.equal(agenda[0].name,activityForm.atividade);
 });

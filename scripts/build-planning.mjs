@@ -71,11 +71,42 @@ replaceOnce('LF=[{id:`projects`','LF=[{id:`workforce`,name:`Efetivo e equipes`,i
 replaceOnce('RF={projects:', 'RF={workforce:{title:`Efetivo e equipes`,subtitle:`Pessoas, formação de equipes e disponibilidade na programação.`},projects:');
 replaceOnce('activeView:[`projects`,`stocks`','activeView:[`workforce`,`projects`,`stocks`');
 replaceOnce('e.activeView===`projects`&&(0,K.jsx)', 'e.activeView===`workforce`&&(0,K.jsx)(PCPPlanning.WorkforcePage,{},t.projectId),e.activeView===`projects`&&(0,K.jsx)');
+replaceOnce('LF=[{id:`workforce`','LF=[{id:`team-map`,name:`Mapa de Equipes`,icon:e=>(0,K.jsx)(PCPPlanning.TeamMapIcon,e)},{id:`workforce`');
+replaceOnce('RF={workforce:', 'RF={"team-map":{title:`Mapa de Equipes`,subtitle:`Posições por planta, data e turno.`},workforce:');
+replaceOnce('activeView:[`workforce`,`projects`','activeView:[`team-map`,`workforce`,`projects`');
+replaceOnce('e.activeView===`workforce`&&(0,K.jsx)', 'e.activeView===`team-map`&&(0,K.jsx)(PCPPlanning.TeamMapPage,{},t.projectId),e.activeView===`workforce`&&(0,K.jsx)');
 replaceOnce('case`calendar`:return', 'case`people-import`:return(0,K.jsx)(PCPPlanning.PeopleImport,{});case`workforce-team`:return(0,K.jsx)(PCPPlanning.WorkforceTeamEditor,{teamId:e.teamId},e.teamId||`new-team`);case`calendar`:return');
 replaceOnce('planningHours:Cs().finite()', 'planningPeople:Zo().max(2e7).optional(),planningHours:Cs().finite()');
 replaceOnce('planningSuggestions:Zo().max(2e7).optional(),', 'planningPeople:Zo().max(2e7).optional(),planningSuggestions:Zo().max(2e7).optional(),');
 replaceOnce('name:Xl,crew:Zo().max(2e7).optional()}))', 'name:Xl,crew:Zo().max(2e7).optional(),memberIds:Zo().max(2e7).optional(),supervisor:Xl.optional(),foreman:Xl.optional()}))');
 replaceOnce('servicePhase.planningHours.', 'servicePhase.planningPeople.planningHours.');
+// Use the same activity grouping and weights in the timeline and reports.
+replaceFunction('rl','il','function rl(e){return PCPPlanning.reportTotals(e)}');
+replaceFunction('il','al','function il(e){return PCPPlanning.reportCurve(e)}');
+replaceOnce('e.frente!==t.filterFrente', 'tl(e.frente.trim().replace(/\\s+/g,` `))!==tl(t.filterFrente.trim().replace(/\\s+/g,` `))');
+replaceOnce('planningHours:Cs().finite()', 'planningDayTargets:Zo().max(2e7).optional(),planningHours:Cs().finite()');
+replaceOnce('servicePhase.planningPeople.', 'servicePhase.planningDayTargets.planningPeople.');
+replaceOnce('PCPPlanning.captureExecution(t,n,r)', 'PCPPlanning.captureDayTargets(t,[n]),PCPPlanning.captureExecution(t,n,r)');
+replaceOnce('let t=structuredClone(n);t.id=TP(`sheet`),t.name+=', 'let t=PCPPlanning.copySchedulePlan(n);t.id=TP(`sheet`),t.name+=');
+replaceOnce('function AP(e,t){let n=structuredClone(t);', 'function AP(e,t){let n=PCPPlanning.clearCopiedExecution(structuredClone(t));');
+replaceOnce('WP.slice(),[...Array(13)', 'WP.map((name,i)=>i===21?`REALIZADO / PROGRAMADO (%)`:name),[...Array(13)');
+replaceOnce('let e=t.standardFields||{},r=Array.from({length:32}', 'let fields=PCPPlanning.exportActivityFields(e,t),e0=t.standardFields||{},r=Array.from({length:32}');
+// Keep the worksheet parameter available when taking current activity metadata.
+replaceOnce('e[String(n)]||null);Object.assign(r,{0:t.frente,1:t.disciplina,3:t.localAtividade,6:t.responsavel,7:t.atividade', 'e0[String(n)]||null);Object.assign(r,{0:t.frente,1:t.disciplina,3:t.localAtividade,5:fields.supervisor,6:fields.foreman,7:t.serviceName||t.atividade,8:fields.count,26:fields.rate,27:fields.rate?`HH/`+t.unit:null,31:fields.crew');
+replaceOnce('22:t.plannedQty,28:e[28]||String(t.id)', '22:t.plannedQty,28:e0[28]||String(t.id)');
+replaceOnce('...e.tasks.map(e=>{let t=e.standardFields||{};return[t[28]', '...e.tasks.map(task=>{let fields=PCPPlanning.exportActivityFields(e,task),e0=task,t=e0.standardFields||{};return[t[28]');
+// The existing row builder uses e as the task name.
+replaceOnce('return[t[28]||String(e.id),e.disciplina,e.frente,e.localAtividade,e.atividade,e.unit,e.plannedQty,t[26]||``,t[8]||``,``,', 'return[t[28]||String(e0.id),e0.disciplina,e0.frente,e0.localAtividade,e0.serviceName||e0.atividade,e0.unit,e0.plannedQty,fields.rate,fields.count,fields.hours,');
+replaceOnce('e.activeDays[0],e.activeDays.at(-1),``,`Detalhe`,t[29]||``,e.localNotes,`Planejada`,t[4]||``,t[5]||``,e.responsavel,e.activeDays.length,t[31]||``,``', 'e0.activeDays[0],e0.activeDays.at(-1),``,`Detalhe`,t[29]||``,e0.localNotes,`Planejada`,t[4]||``,fields.supervisor,fields.foreman,e0.activeDays.length,fields.crew,``');
+replaceOnce('let a=i.sheets.flatMap(e=>ul(e,r.sheets.find(t=>t.id===e.id),void 0));', 'let a=i.sheets.flatMap(e=>ul(e,r.sheets.find(t=>t.id===e.id),void 0));let active=i.sheets.find(s=>s.id===i.activeSheetId),previous=r.sheets.find(s=>s.projectId===active.projectId);let oldWarnings=new Map(previous?Uc(PCPPlanning.projectScope(r,previous,{includeArchived:false})).map(c=>[c.res.id+`|`+c.iso+`|`+c.shift,c.excess]):[]);let resourceWarning=Uc(PCPPlanning.projectScope(i,active,{includeArchived:false})).find(c=>c.excess>(oldWarnings.get(c.res.id+`|`+c.iso+`|`+c.shift)||0));if(resourceWarning){let message=`Revisar `+resourceWarning.res.name+` em `+resourceWarning.iso+`: conflito de reserva no projeto.`;a.push(message);e=[e,message].filter(Boolean).join(` `);}');
+replaceOnce('r.length?Math.round(r.reduce((e,t)=>e+W(t).pct,0)/r.length):0', 'PCPPlanning.reportTotals({tasks:r}).average');
+replaceOnce('Uc(t).length,l=t.tasks.filter', 'Uc(PCPPlanning.projectScope(e,t,{includeArchived:false})).length,l=t.tasks.filter');
+replaceOnce('function TF(){let{sheet:e,store:t}=G(),n=Uc(e)', 'function TF(){let{sheet:e,data,store:t}=G(),n=Uc(PCPPlanning.projectScope(data,e,{includeArchived:false}))');
+replaceOnce('e.sheets=e.sheets.filter(e=>e.id!==t.id)', 'if(t.tasks.some(task=>Object.keys(task.dailyExec||{}).length)||t.planningLabor?.length||PCPPlanning.archivedExecutions(t).length)throw Error(`Esta programação contém apontamentos. Arquive atividades na programação para preservar a execução.`);e.sheets=e.sheets.filter(e=>e.id!==t.id)');
+replaceOnce('auditLog:[],planningTrash:[]}),e.activeSheetId', 'auditLog:[],planningTrash:[],planningLabor:[],planningLaborHistory:undefined}),e.activeSheetId');
+replaceOnce('r[n+13]=t.activeDays.includes(e)?t.dailyPlan[e]??null:null', 'r[n+13]=t.activeDays.includes(e)?Object.hasOwn(t.dailyExec,e)?PCPPlanning.dayTarget(t,e):t.dailyPlan[e]??null:null');
+replaceOnce('`Ajustes manuais das flags`,...i.map(e=>U(e.iso,!0))],...r.tasks.map(t=>[t.frente,t.disciplina,t.atividade,', '`Ajustes manuais das flags`,`Supervisor`,`Encarregado`,`Efetivo previsto`,`Jornada prevista (h/dia)`,`Índice de referência (HH/unidade)`,...i.map(e=>U(e.iso,!0))],...r.tasks.map(t=>{const fields=PCPPlanning.exportActivityFields(r,t);return[t.frente,t.disciplina,t.serviceName||t.atividade,');
+replaceOnce('Zc(t,e.referenceDate),Qc(t),...i.map(e=>t.activeDays.includes(e.iso)?t.dailyExec[e.iso]??t.dailyPlan[e.iso]??0:``)])],o=wN.aoa_to_sheet(a)', 'Zc(t,e.referenceDate),Qc(t),fields.supervisor,fields.foreman,fields.count,fields.hours,fields.rate,...i.map(e=>t.activeDays.includes(e.iso)?t.dailyExec[e.iso]??t.dailyPlan[e.iso]??0:``)]})],o=wN.aoa_to_sheet(a)');
 const bundle=await build({entryPoints:[path.join(root,'planning/ui.jsx')],bundle:true,format:'iife',globalName:'PCPPlanning',tsconfigRaw:{compilerOptions:{jsx:'react',jsxFactory:'PCPReact.createElement',jsxFragmentFactory:'PCPReact.Fragment'}},jsx:'transform',jsxFactory:'PCPReact.createElement',jsxFragment:'PCPReact.Fragment',target:'es2022',write:false,minify:false});
 replaceOnce('case`calendar`:return','case`share`:return(0,K.jsx)(PCPPlanning.PlanningShare,{});case`calendar`:return');
 runtime=runtime.replaceAll('Cadastros & planilhas','Cadastros do projeto').replaceAll('Planilhas de programação','Programações do projeto').replaceAll('Duplicar planilha atual','Duplicar programação atual').replaceAll('Nova planilha','Nova programação').replaceAll('Materiais programados / aplicados do dia','Ativos e aplicações do dia').replaceAll('Materiais programados / aplicados','Ativos e aplicações').replaceAll('PCP PRO 4.5','PCP PRO 4.7.5');

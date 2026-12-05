@@ -1,8 +1,9 @@
 import {pcpRound,pcpExecuted,pcpDate,pcpToday,pcpProgressStage,pcpArchive} from './model.js';
+import {captureDayTargets, dayTarget} from './day-target.js';
 export const assetWhole=unit=>['un','unid','unidade','unidades','pç','pc','peça','peças','cj','conjunto','junta','juntas'].includes(String(unit).trim().toLocaleLowerCase('pt-BR'));
 export const assetTasks=members=>members.filter(t=>t.planningAssetId);
 export function assetDayStats(task,dates){
-  const planned=pcpRound(dates.reduce((s,d)=>s+(task.dailyPlan[d]||0),0)),executed=pcpRound(dates.reduce((s,d)=>s+(task.dailyExec[d]||0),0));
+  const planned=pcpRound(dates.reduce((s,d)=>s+dayTarget(task,d),0)),executed=pcpRound(dates.reduce((s,d)=>s+(task.dailyExec[d]||0),0));
   const pct=planned>0?pcpRound(executed/planned*100):executed>0?100:0;
   return {planned,executed,pct,stage:pcpProgressStage(pct)};
 }
@@ -15,6 +16,7 @@ export function splitAsset(qty,days,calendar,whole=false){
   return Object.fromEntries(days.map((d,i)=>[d,parts[i]/scale]));
 }
 export function distributeAsset(task,dates,calendar,{from=''}={}){
+  captureDayTargets(task);
   const eligible=dates.filter(d=>(!from||d>=from)&&!Object.hasOwn(task.dailyExec,d));
   const locked=Object.fromEntries(Object.keys(task.dailyExec).map(d=>[d,task.dailyExec[d]]));
   const held=from?Object.fromEntries(Object.entries(task.dailyPlan).filter(([d])=>d<from&&!Object.hasOwn(task.dailyExec,d))):{};
@@ -66,7 +68,7 @@ export function setAssetPlan(task,date,value){
   task.dailyPlan[date]=pcpRound(value);task.activeDays=[...new Set([...task.activeDays,date])].sort();
 }
 export function assetInput(task,date,value,mode){
-  const qty=mode==='percent'?pcpRound(Number(value)/100*(task.dailyPlan[date]||0)):Number(value);
+  const qty=mode==='percent'?pcpRound(Number(value)/100*dayTarget(task,date)):Number(value);
   if(!Number.isFinite(qty)||qty<0||task.planningAssetWhole&&!Number.isInteger(qty))throw Error(`${task.serviceName}: informe uma quantidade ${task.planningAssetWhole?'inteira e ':''}válida.`);
   return qty;
 }

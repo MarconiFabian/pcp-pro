@@ -5,6 +5,8 @@ import {crewOf,applyFormation,workHours,dayLocked} from './labor-model.js';
 import {rememberSuggestions} from './suggestions-model.js';
 import {taskPeople,applyPeople,crewFromPeople} from './workforce-model.js';
 
+import {captureDayTargets} from './day-target.js';
+
 export const pcpNormalize=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLocaleLowerCase('pt-BR');
 export const pcpTeamName=(number,discipline)=>`Equipe ${String(number).padStart(2,'0')} - ${discipline}`;
 export const pcpTeamId=(number,discipline)=>`team-${pcpNormalize(discipline).replace(/[^a-z0-9]+/g,'-')}-${number}`;
@@ -73,7 +75,9 @@ export function pcpSaveActivityForm(sheet,id,form,calendar,phases,assets,scaffol
   const {createTask,writeDays,writeScaffolds}=adapters;
   if(!form.atividade.trim())throw Error('Informe o nome da atividade.');
   if(!form.frente.trim())throw Error('Informe a frente/local da atividade.');
-  if(!sheet.locations.some(name=>pcpNormalize(name)===pcpNormalize(form.frente)))sheet.locations.push(form.frente.trim());
+  const front = sheet.locations.find(name => pcpNormalize(name) === pcpNormalize(form.frente)) || form.frente.trim();
+  if (!sheet.locations.includes(front)) sheet.locations.push(front);
+  form = {...form, frente: front};
   if(!pcpDate(form.start)||!pcpDate(form.end)||form.end<form.start)throw Error('Confira início e fim da atividade.');
   const days=Object.keys(calendar).filter(d=>calendar[d]&&d>=form.start&&d<=form.end).sort();
   if(!days.length)throw Error('Marque ao menos um dia no calendário rápido.');
@@ -101,6 +105,7 @@ export function pcpSaveActivityForm(sheet,id,form,calendar,phases,assets,scaffol
   function applyPlan(task,selected,qty=task.plannedQty,unit=task.unit){
     if(qty<pcpExecuted(task)-.009)throw Error('A meta da atividade não pode ser menor que o executado.');
     if(unit!==task.unit&&pcpExecuted(task)>0)throw Error('Preserve a unidade dos apontamentos já executados.');
+    captureDayTargets(task);
     task.plannedQty=qty;task.unit=unit;
     if(selected.length){const keep=[...new Set([...selected,...Object.keys(task.dailyExec)])].sort();writeDays(sheet,task,keep,'end');}
     else {task.dailyPlan={...task.dailyExec};for(const d of Object.keys(task.dailyResources))if(!Object.hasOwn(task.dailyExec,d))delete task.dailyResources[d];for(const d of Object.keys(task.teamBookings||{}))if(!Object.hasOwn(task.dailyExec,d))delete task.teamBookings[d];task.activeDays=[...new Set([...Object.keys(task.dailyExec),...Object.keys(task.dailyProblems),...Object.keys(task.dailyResources)])].sort();}

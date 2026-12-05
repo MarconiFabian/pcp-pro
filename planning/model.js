@@ -1,3 +1,5 @@
+import {captureDayTargets} from './day-target.js';
+
 // Pure planning operations. Execution, baseline and occurrences are immutable here.
 export const PCP_PHASES = { PREPARATION: 'Preparação', FABRICATION: 'Fabricação', EXECUTION: 'Execução' };
 export const PCP_ASSETS = [
@@ -86,19 +88,42 @@ export function pcpMove(sheet,keys,target,{overdueOnly=false,today=pcpToday()}={
       for(let d=anchor;d<e.date;d=pcpAdd(d)){if(pcpAllowed(sheet,calendarTask,d))offset++;if(offset>10000)throw Error('Deslocamento muito longo.');}
       let date=pcpNext(sheet,e.task,target);
       for(let i=0;i<offset;i++)date=pcpNext(sheet,e.task,pcpAdd(date));
-      return {...e,destination:date,resources:structuredClone(e.task.dailyResources?.[e.date]||[]),booking:structuredClone(e.task.teamBookings?.[e.date])};
+      const crew = JSON.parse(e.task.planningCrewByDay || '{}')[e.date];
+      const rate = JSON.parse(e.task.planningRateByDay || '{}')[e.date];
+      return {...e,destination:date,crew,rate,resources:structuredClone(e.task.dailyResources?.[e.date]||[]),booking:structuredClone(e.task.teamBookings?.[e.date])};
     });
-    // Remove every source before adding destinations, so overlapping moves never eat their own result.
-    for(const e of prepared){e.task.dailyPlan[e.date]=pcpRound(e.task.dailyPlan[e.date]-e.qty);if(!Object.hasOwn(e.task.dailyExec||{},e.date)&&e.task.dailyPlan[e.date]<.01){delete e.task.dailyResources[e.date];if(e.task.teamBookings)delete e.task.teamBookings[e.date];}}
-    for(const e of prepared){const t=e.task;t.dailyPlan[e.destination]=pcpRound((t.dailyPlan[e.destination]||0)+e.qty);t.dailyResources[e.destination]=pcpMergeResources(t.dailyResources[e.destination],e.resources);if(e.booking){t.teamBookings||={};t.teamBookings[e.destination]=e.booking;}if(e.destination!==e.date){moved++;t.reprogrammedDays=[...new Set([...(t.reprogrammedDays||[]),e.destination])];}pcpClean(t);}
+    const overrides = new Map();
+    for (const {task} of prepared) {
+      if (overrides.has(task)) continue;
+      captureDayTargets(task);
+      overrides.set(task, {
+        crew: JSON.parse(task.planningCrewByDay || '{}'),
+        rate: JSON.parse(task.planningRateByDay || '{}')
+      });
+    }
+    // Remove every source before adding destinations, so overlapping moves keep their data.
+    for(const e of prepared){e.task.dailyPlan[e.date]=pcpRound(e.task.dailyPlan[e.date]-e.qty);if(!Object.hasOwn(e.task.dailyExec||{},e.date)&&e.task.dailyPlan[e.date]<.01){delete e.task.dailyResources[e.date];if(e.task.teamBookings)delete e.task.teamBookings[e.date];delete overrides.get(e.task).crew[e.date];delete overrides.get(e.task).rate[e.date];}}
+    for(const e of prepared){const t=e.task;t.dailyPlan[e.destination]=pcpRound((t.dailyPlan[e.destination]||0)+e.qty);t.dailyResources[e.destination]=pcpMergeResources(t.dailyResources[e.destination],e.resources);if(e.booking){t.teamBookings||={};t.teamBookings[e.destination]=e.booking;}if(e.crew!==undefined)overrides.get(t).crew[e.destination]=e.crew;if(e.rate!==undefined)overrides.get(t).rate[e.destination]=e.rate;if(e.destination!==e.date){moved++;t.reprogrammedDays=[...new Set([...(t.reprogrammedDays||[]),e.destination])];}pcpClean(t);}
+    for (const [task, {crew, rate}] of overrides) {
+      if (task.planningCrewByDay || Object.keys(crew).length) task.planningCrewByDay = JSON.stringify(crew);
+      if (task.planningRateByDay || Object.keys(rate).length) task.planningRateByDay = JSON.stringify(rate);
+    }
   }
   return moved;
 }
 export function pcpRemoveDays(sheet,keys) {
   let count=0;
   for(const {task,date,qty} of pcpEntries(sheet,keys)){
+    captureDayTargets(task);
     task.dailyPlan[date]=pcpRound(task.dailyPlan[date]-qty);
-    if(!Object.hasOwn(task.dailyExec||{},date)){delete task.dailyResources[date];if(task.teamBookings)delete task.teamBookings[date];}
+    if(!Object.hasOwn(task.dailyExec||{},date)){delete task.dailyResources[date];if(task.teamBookings)delete task.teamBookings[date];
+      for (const field of ['planningCrewByDay', 'planningRateByDay']) {
+        if (!task[field]) continue;
+        const overrides = JSON.parse(task[field]);
+        delete overrides[date];
+        task[field] = JSON.stringify(overrides);
+      }
+    }
     pcpClean(task);count++;
   }
   return count;
