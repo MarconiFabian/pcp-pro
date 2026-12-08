@@ -1,4 +1,4 @@
-# PCP PRO 4.7.5
+# PCP PRO 4.7.6
 
 ## Avanço por ativo
 
@@ -133,3 +133,5 @@ Em **Formar equipe**, escolha a disciplina, o número, os integrantes e o superv
 Os avisos comparam matrícula, data e turno em todas as programações do projeto. Manhã e tarde em atividades diferentes não se sobrepõem; dia inteiro sobreposto à manhã ou tarde gera aviso. Vários ativos e etapas da mesma atividade não repetem a alocação da pessoa. O aviso aparece na programação e em **Avisos de conflito**, sem impedir o salvamento. Arrastar ou reprogramar atividades atualiza os avisos a partir das novas datas. Equipes por quantidade continuam disponíveis para atividades sem integrantes identificados.
 
 O cadastro nominal acompanha o documento, backup e sincronização autenticada já existentes em `pcp_workspaces`; não é publicado no código do site e não exige nova tabela ou alteração de permissões no banco. Sem login, fica salvo no navegador como os demais dados. A importação é lida no navegador. O limite de arquivo é 10 MB; o limite de sincronização da conta continua sendo o existente.
+
+Em **Efetivo e equipes → Montar equipes**, selecione a disciplina, o supervisor e um encarregado por equipe. Divida o efetivo elegível por função ou informe as vagas de cada equipe. Revise as sugestões antes de salvar as formações.

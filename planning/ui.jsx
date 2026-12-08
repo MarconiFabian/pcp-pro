@@ -1,4 +1,5 @@
 export {WorkforcePage,PeopleImport,WorkforceTeamEditor,WorkforceIcon} from './workforce.jsx';
+export {WorkforceBatchEditor} from './workforce-batch.jsx';
 export {TeamMapPage,TeamMapIcon} from './team-map.jsx';
 import {workforceConflicts} from './workforce-model.js';
 export {ProjectWorkSettings,LaborDayEditor,LaborDayLink} from './labor.jsx';

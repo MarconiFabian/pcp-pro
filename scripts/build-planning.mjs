@@ -75,10 +75,10 @@ replaceOnce('LF=[{id:`workforce`','LF=[{id:`team-map`,name:`Mapa de Equipes`,ico
 replaceOnce('RF={workforce:', 'RF={"team-map":{title:`Mapa de Equipes`,subtitle:`Posições por planta, data e turno.`},workforce:');
 replaceOnce('activeView:[`workforce`,`projects`','activeView:[`team-map`,`workforce`,`projects`');
 replaceOnce('e.activeView===`workforce`&&(0,K.jsx)', 'e.activeView===`team-map`&&(0,K.jsx)(PCPPlanning.TeamMapPage,{},t.projectId),e.activeView===`workforce`&&(0,K.jsx)');
-replaceOnce('case`calendar`:return', 'case`people-import`:return(0,K.jsx)(PCPPlanning.PeopleImport,{});case`workforce-team`:return(0,K.jsx)(PCPPlanning.WorkforceTeamEditor,{teamId:e.teamId},e.teamId||`new-team`);case`calendar`:return');
+replaceOnce('case`calendar`:return', 'case`people-import`:return(0,K.jsx)(PCPPlanning.PeopleImport,{});case`workforce-team`:return(0,K.jsx)(PCPPlanning.WorkforceTeamEditor,{teamId:e.teamId},e.teamId||`new-team`);case`workforce-batch`:return(0,K.jsx)(PCPPlanning.WorkforceBatchEditor,{});case`calendar`:return');
 replaceOnce('planningHours:Cs().finite()', 'planningPeople:Zo().max(2e7).optional(),planningHours:Cs().finite()');
 replaceOnce('planningSuggestions:Zo().max(2e7).optional(),', 'planningPeople:Zo().max(2e7).optional(),planningSuggestions:Zo().max(2e7).optional(),');
-replaceOnce('name:Xl,crew:Zo().max(2e7).optional()}))', 'name:Xl,crew:Zo().max(2e7).optional(),memberIds:Zo().max(2e7).optional(),supervisor:Xl.optional(),foreman:Xl.optional()}))');
+replaceOnce('name:Xl,crew:Zo().max(2e7).optional()}))', 'name:Xl,crew:Zo().max(2e7).optional(),memberIds:Zo().max(2e7).optional(),supervisor:Xl.optional(),foreman:Xl.optional(),supervisorId:Xl.optional(),foremanId:Xl.optional()}))');
 replaceOnce('servicePhase.planningHours.', 'servicePhase.planningPeople.planningHours.');
 // Use the same activity grouping and weights in the timeline and reports.
 replaceFunction('rl','il','function rl(e){return PCPPlanning.reportTotals(e)}');
@@ -109,7 +109,7 @@ replaceOnce('`Ajustes manuais das flags`,...i.map(e=>U(e.iso,!0))],...r.tasks.ma
 replaceOnce('Zc(t,e.referenceDate),Qc(t),...i.map(e=>t.activeDays.includes(e.iso)?t.dailyExec[e.iso]??t.dailyPlan[e.iso]??0:``)])],o=wN.aoa_to_sheet(a)', 'Zc(t,e.referenceDate),Qc(t),fields.supervisor,fields.foreman,fields.count,fields.hours,fields.rate,...i.map(e=>t.activeDays.includes(e.iso)?t.dailyExec[e.iso]??t.dailyPlan[e.iso]??0:``)]})],o=wN.aoa_to_sheet(a)');
 const bundle=await build({entryPoints:[path.join(root,'planning/ui.jsx')],bundle:true,format:'iife',globalName:'PCPPlanning',tsconfigRaw:{compilerOptions:{jsx:'react',jsxFactory:'PCPReact.createElement',jsxFragmentFactory:'PCPReact.Fragment'}},jsx:'transform',jsxFactory:'PCPReact.createElement',jsxFragment:'PCPReact.Fragment',target:'es2022',write:false,minify:false});
 replaceOnce('case`calendar`:return','case`share`:return(0,K.jsx)(PCPPlanning.PlanningShare,{});case`calendar`:return');
-runtime=runtime.replaceAll('Cadastros & planilhas','Cadastros do projeto').replaceAll('Planilhas de programação','Programações do projeto').replaceAll('Duplicar planilha atual','Duplicar programação atual').replaceAll('Nova planilha','Nova programação').replaceAll('Materiais programados / aplicados do dia','Ativos e aplicações do dia').replaceAll('Materiais programados / aplicados','Ativos e aplicações').replaceAll('PCP PRO 4.5','PCP PRO 4.7.5');
+runtime=runtime.replaceAll('Cadastros & planilhas','Cadastros do projeto').replaceAll('Planilhas de programação','Programações do projeto').replaceAll('Duplicar planilha atual','Duplicar programação atual').replaceAll('Nova planilha','Nova programação').replaceAll('Materiais programados / aplicados do dia','Ativos e aplicações do dia').replaceAll('Materiais programados / aplicados','Ativos e aplicações').replaceAll('PCP PRO 4.5','PCP PRO 4.7.6');
 const entry='HF().catch(e=>';
 replaceOnce(entry,bundle.outputFiles[0].text+'\n'+entry);
 // Resource overbooking is informational in free planning, too; basic validation stays in place.

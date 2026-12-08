@@ -17,18 +17,24 @@ export function importPeople(sheet,rows,{apply=false}={}){
    sheet.planningTeams = sheet.planningTeams.map(team => {
      if (!team.memberIds) return team;
      const people = JSON.parse(team.memberIds).map(id => peopleById.get(id)).filter(Boolean);
-     return {...team, crew: JSON.stringify(crewFromPeople(people))};
+     return {...team, crew: JSON.stringify(crewFromPeople(people)),
+       ...(peopleById.has(team.supervisorId) ? {supervisor: peopleById.get(team.supervisorId).name} : {}),
+       ...(peopleById.has(team.foremanId) ? {foreman: peopleById.get(team.foremanId).name} : {})};
    });
  }
  sheet.planningRoles=[...new Set([...(sheet.planningRoles||[]),...preview.map(p=>p.role)])];}
  return {preview,errors};
 }
 export function teamPeople(sheet,team){const ids=JSON.parse(team?.memberIds||'[]'),people=projectPeople(sheet);return ids.map(id=>people.find(p=>p.id===id)).filter(Boolean);}
-export function saveWorkforceTeam(sheet,form){
+export function saveWorkforceTeam(sheet,form,{allowEmpty=false}={}){
  const discipline=text(form.discipline),number=Number(form.number);if(!discipline||!Number.isInteger(number)||number<1||number>10000)throw Error('Informe disciplina e número da equipe válidos.');
  const teams=sheet.planningTeams||[],old=teams.find(t=>t.id===form.id);if(teams.some(t=>t.id!==old?.id&&t.discipline.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()===discipline.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()&&t.number===number))throw Error('Esta equipe já existe na disciplina. Use outro número ou edite o cadastro existente.');
- const ids=[...new Set(form.memberIds||[])],people=projectPeople(sheet),selected=ids.map(id=>people.find(p=>p.id===id));if(!ids.length||selected.some(p=>!p))throw Error('Selecione ao menos uma pessoa cadastrada para formar a equipe.');
- const team={...old,id:old?.id||crypto.randomUUID(),number,discipline,name:`Equipe ${String(number).padStart(2,'0')} - ${discipline}`,supervisor:text(form.supervisor),foreman:text(form.foreman),memberIds:JSON.stringify(ids),crew:JSON.stringify(crewFromPeople(selected))};sheet.planningTeams=old?teams.map(t=>t.id===old.id?team:t):[...teams,team];return team;
+ const ids=[...new Set(form.memberIds||[])],people=projectPeople(sheet),selected=ids.map(id=>people.find(p=>p.id===id));if((!allowEmpty&&!ids.length)||selected.some(p=>!p))throw Error('Selecione ao menos uma pessoa cadastrada para formar a equipe.');
+ const supervisor=text(form.supervisor),foreman=text(form.foreman);
+ const team={...old,id:old?.id||form.id||crypto.randomUUID(),number,discipline,name:`Equipe ${String(number).padStart(2,'0')} - ${discipline}`,supervisor,foreman,memberIds:JSON.stringify(ids),crew:JSON.stringify(crewFromPeople(selected))};
+ team.supervisorId=form.supervisorId||(old?.supervisor===supervisor?old.supervisorId:undefined);
+ team.foremanId=form.foremanId||(old?.foreman===foreman?old.foremanId:undefined);
+ sheet.planningTeams=old?teams.map(t=>t.id===old.id?team:t):[...teams,team];return team;
 }
 export function applyPeople(sheet,root,form){
  if(form.members===undefined)return;const people=form.members.map(p=>({...p})),ids=new Set();for(const p of people){if(!p.id||!p.registration||!p.name||!p.role||ids.has(personKey(p.registration)))throw Error('Confira os integrantes e matrículas da atividade.');ids.add(personKey(p.registration));}
