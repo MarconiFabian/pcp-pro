@@ -18,7 +18,9 @@ export function prepareWorkforceBatch(sheet, schedules, config) {
   const roster = projectPeople(sheet);
   const people = new Map(roster.map(person => [person.id, person]));
   const supervisor = people.get(supervisorId);
-  if (!supervisor) throw Error('Selecione o supervisor destas equipes.');
+  if (!supervisor || leadershipRole(supervisor) !== 'supervisor') {
+    throw Error('Selecione uma pessoa com função de supervisor na planilha de efetivo.');
+  }
   const existing = pcpTeams(sheet).filter(team => pcpNormalize(team.discipline) === pcpNormalize(discipline));
   const numbers = new Set(), foremen = new Set();
   const teams = rows.map(row => {
@@ -31,7 +33,10 @@ export function prepareWorkforceBatch(sheet, schedules, config) {
     }
     numbers.add(number);
     const foreman = people.get(row.foremanId);
-    if (!foreman || foreman.id === supervisorId || foremen.has(foreman.id)) {
+    if (!foreman || leadershipRole(foreman) !== 'foreman') {
+      throw Error('Selecione uma pessoa com função de encarregado para cada equipe.');
+    }
+    if (foremen.has(foreman.id)) {
       throw Error('Selecione um encarregado diferente para cada equipe.');
     }
     foremen.add(foreman.id);

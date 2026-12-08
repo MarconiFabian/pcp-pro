@@ -1,4 +1,4 @@
-# PCP PRO 4.7.6
+# PCP PRO 4.7.7
 
 ## Avanço por ativo
 
@@ -134,4 +134,4 @@ Os avisos comparam matrícula, data e turno em todas as programações do projet
 
 O cadastro nominal acompanha o documento, backup e sincronização autenticada já existentes em `pcp_workspaces`; não é publicado no código do site e não exige nova tabela ou alteração de permissões no banco. Sem login, fica salvo no navegador como os demais dados. A importação é lida no navegador. O limite de arquivo é 10 MB; o limite de sincronização da conta continua sendo o existente.
 
-Em **Efetivo e equipes → Montar equipes**, selecione a disciplina, o supervisor e um encarregado por equipe. Divida o efetivo elegível por função ou informe as vagas de cada equipe. Revise as sugestões antes de salvar as formações.
+Em **Efetivo e equipes → Montar equipes**, selecione a disciplina, o supervisor e um encarregado por equipe com as funções de liderança cadastradas na planilha. Divida o efetivo elegível por função ou informe as vagas de cada equipe. Revise as sugestões antes de salvar as formações.

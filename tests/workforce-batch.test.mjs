@@ -33,6 +33,16 @@ test('balanced allocation distributes every role independently and keeps leaders
   assert.equal(sheet.planningTeams,undefined);
 });
 
+test('only employees with the corresponding imported role can supervise or lead a batch team',()=>{
+  const {sheet,people,config}=fixture();
+  assert.throws(()=>prepareWorkforceBatch(sheet,[sheet],{...config,supervisorId:people.get('M1').id}),/função de supervisor/);
+  assert.throws(()=>prepareWorkforceBatch(sheet,[sheet],{...config,supervisorId:people.get('E1').id}),/função de supervisor/);
+  const rows=config.rows.map((row,index)=>index===0?{...row,foremanId:people.get('001').id}:row);
+  assert.throws(()=>prepareWorkforceBatch(sheet,[sheet],{...config,rows}),/função de encarregado/);
+  rows[0].foremanId=people.get('T1').id;
+  assert.throws(()=>prepareWorkforceBatch(sheet,[sheet],{...config,rows}),/função de encarregado/);
+});
+
 test('quotas honor fixed people, distribute shortages and leave surplus visible',()=>{
   const {sheet,people,config}=fixture();
   config.method='quota';

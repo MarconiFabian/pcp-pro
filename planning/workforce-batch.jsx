@@ -9,13 +9,11 @@ const personLabel = person => `${person.name} · ${person.registration} · ${per
 const newRow = number => ({id:crypto.randomUUID(),teamId:'',number,foremanId:'',targets:{},fixedIds:[]});
 
 function LeaderSelect({people, kind, label, value, onChange}) {
-  const preferred = people.filter(person => leadershipRole(person) === kind);
-  const others = people.filter(person => leadershipRole(person) !== kind);
-  const options = list => list.map(person => <option key={person.id} value={person.id}>{personLabel(person)}</option>);
+  const eligible = people.filter(person => leadershipRole(person) === kind);
   return <label className="pcp-field"><span>{label}</span><select value={value} onChange={event => onChange(event.target.value)}>
-    <option value="">Selecione uma pessoa</option>
-    {preferred.length > 0 && <optgroup label={kind === 'supervisor' ? 'Supervisores identificados' : 'Encarregados identificados'}>{options(preferred)}</optgroup>}
-    {others.length > 0 && <optgroup label="Outras pessoas do efetivo">{options(others)}</optgroup>}
+    <option value="">{eligible.length ? 'Selecione uma pessoa' :
+      kind === 'supervisor' ? 'Nenhum supervisor na planilha' : 'Nenhum encarregado na planilha'}</option>
+    {eligible.map(person => <option key={person.id} value={person.id}>{personLabel(person)}</option>)}
   </select></label>;
 }
 
@@ -58,7 +56,7 @@ export function WorkforceBatchEditor() {
   const [config,setConfig] = useState(() => {
     const discipline = sheet.disciplines[0];
     return {discipline,supervisorId:'',rows:[newRow(pcpNextTeam(sheet,discipline))],
-      method:'equal',roles:[],includeAssigned:false,date:'',until:'',shift:'FULL'};
+      method:'quota',roles:[],includeAssigned:false,date:'',until:'',shift:'FULL'};
   });
   const [roleToAdd,setRoleToAdd] = useState('');
   const [preview,setPreview] = useState(null);
@@ -159,7 +157,7 @@ export function WorkforceBatchEditor() {
           <option value="equal">Dividir cada função por igual</option>
           <option value="quota">Definir quantidades por equipe</option>
         </select></label>
-        <p className="helper">{config.method==='equal' ? 'Sem filtro, distribui todas as funções elegíveis. Adicione funções para restringir a seleção.' : 'Adicione as funções e indique quantas vagas cada equipe precisa. Use “Copiar da primeira” para repetir a quantidade em todas.'}</p>
+        <p className="helper">{config.method==='equal' ? 'Sem filtro, distribui todas as funções elegíveis. Adicione funções para restringir a seleção.' : 'Escolha as funções como estão na planilha e informe as vagas de cada equipe. Use “Copiar da primeira” para repetir a quantidade em todas.'}</p>
         <div className="pcp-actions">
           <label className="pcp-field"><span>Função</span><select value={roleToAdd} onChange={event=>setRoleToAdd(event.target.value)}>
             <option value="">Selecione uma função</option>
