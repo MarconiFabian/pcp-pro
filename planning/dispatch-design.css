@@ -1,0 +1,39 @@
+.dispatch,.ops{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr);font-size:14px;color:#193e36}
+.dispatch fieldset{min-width:0;display:grid;gap:12px;border:0;padding:0;margin:0}
+.dispatch-actions,.ops-head{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.ops-head{justify-content:space-between}
+.ops-head h2{margin:0;font-size:18px}
+.dispatch-actions button,.dispatch-controls button,.ops-stats button{padding:8px 13px;background:#ffffffa6;border:1px solid #b2c7bd;border-radius:10px;min-height:38px;font-size:13px;color:#17473d}
+.dispatch-actions button[aria-pressed=true],.dispatch-actions .pcp-primary{background:#12483f;color:white}
+.dispatch-actions button:disabled{opacity:.55}
+.dispatch-controls,.ops-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dispatch label{display:grid;min-width:0;gap:5px;font-size:13px}
+.dispatch :is(input:not([type=checkbox]),select){min-width:0;width:100%;border-radius:8px;border:1px solid #b2c7bd;padding:8px;min-height:38px}
+.dispatch iframe{height:54dvh;width:100%;border:0}
+.dispatch p,.ops p{margin:4px 0}
+.dispatch [role=alert]{color:#8b2e1e}
+.dispatch-table{overflow:auto;max-height:320px;border-radius:9px;background:#ffffffba}
+.dispatch-table table{border-collapse:collapse;font-size:13px;width:100%}
+.dispatch-table :is(td,th){min-width:68px;text-align:left;padding:9px;border-bottom:1px solid #c9d7d3}
+.dispatch-table th{position:sticky;top:0;background:#e0eee8}
+.dispatch summary,.ops summary{font-weight:600;cursor:pointer;padding-block:8px}
+.ops{background:linear-gradient(124deg,#ffffff9c,#ffffff51);border:1px solid #fff;border-radius:18px;padding:18px;backdrop-filter:blur(4px);box-shadow:0 6px 18px #1f392f10}
+.ops-stats button{text-align:left;background:#fff5;border-color:#fff9}
+.ops-stats strong{display:block;font-size:20px;margin-block:5px}
+.ops-stats small{font-size:12px}
+.workspace :is(.glass-panel,.pcp-planning:not(.pcp-grid-design),.pcp-map-page,.pcp-stock-page,.pcp-workforce,.pcp-org article,.pcp-stock-selected){
+ background:linear-gradient(120deg,#ffffff98,#ffffff5c 62%,#f1f6f580);
+ border:1px solid #ffffffdc;backdrop-filter:blur(4px);box-shadow:inset 0 1px #fff,0 6px 22px #1b3a3212
+}
+.workspace .pcp-org .pcp-org-pool{background:#f7fcf9b8;backdrop-filter:blur(9px)}
+.workspace :is(.pcp-org,.pcp-stock-workspace,.pcp-workforce,.pcp-map-page,.pcp-planning) :is(input:not([type=checkbox],[type=radio]),select,textarea){color:#18382e;background-color:#ffffffe3}
+.histogram{display:flex;justify-content:space-around;gap:3px;padding:12px 0;font-size:12px}
+.histogram div{display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px}
+.histogram i{width:clamp(18px,4vw,70px);background:linear-gradient(#418976,#155549);border-radius:5px 5px 0 0}
+@media(max-width:760px){
+ .dispatch-controls,.ops-stats{grid-template-columns:minmax(0,1fr)}
+ .ops{padding:10px}
+ .dispatch-actions button{font-size:12px;padding:6px 8px}
+ .modal-glass:has(.dispatch) .modal-footer{flex-wrap:wrap;height:auto}
+ .dispatch-actions{gap:4px}
+}

@@ -1,4 +1,4 @@
-import {pcpNormalize, pcpTeamName, pcpTeams} from './activity-model.js';
+import {periodRange,rangesOverlap} from './journey-model.js';import {pcpNormalize, pcpTeamName, pcpTeams} from './activity-model.js';
 import {pcpDate} from './model.js';
 import {peopleBookings, personKey, projectPeople, saveWorkforceTeam} from './workforce-model.js';
 
@@ -53,7 +53,7 @@ export function prepareWorkforceBatch(sheet, schedules, config) {
   const assigned = new Set((sheet.planningTeams || []).filter(team => !targetTeams.has(team.id))
     .flatMap(team => JSON.parse(team.memberIds || '[]')));
   const bookings = date ? peopleBookings(schedules).filter(booking =>
-    booking.date >= date && booking.date <= (until || date) && (shift === 'FULL' || booking.shift === 'FULL' || shift === booking.shift)
+    [booking.date,new Date((Math.floor(booking.range[0]/1440)+1)*86400000).toISOString().slice(0,10)].some(day=>day>=date&&day<=(until||date)&&rangesOverlap(booking.range,periodRange(day,shift)))
   ) : [];
   const booked = new Set(bookings.map(booking => personKey(booking.person.registration)));
   const warnings = [supervisor,...teams.map(team => team.foreman)].filter(person => booked.has(personKey(person.registration)))

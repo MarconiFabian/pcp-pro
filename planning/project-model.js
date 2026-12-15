@@ -5,6 +5,13 @@ export function normalizeProjects(projects,sheets){
  const result=[],ids=new Set();
  for(const raw of projects||[]){if(!raw||typeof raw.id!=='string'||!raw.id||raw.id.length>500||typeof raw.name!=='string'||!raw.name.trim()||raw.name.length>200||ids.has(raw.id))throw Error('Confira os identificadores e nomes dos projetos no backup.');if(raw.defaultHours!==undefined&&(!Number.isFinite(raw.defaultHours)||raw.defaultHours<=0||raw.defaultHours>24))throw Error('Confira a jornada padrão do projeto (maior que zero e até 24 h).');
   const project={id:raw.id,name:raw.name.trim(),client:typeof raw.client==='string'?raw.client.slice(0,300):'',description:typeof raw.description==='string'?raw.description.slice(0,2000):'',...(raw.defaultHours!==undefined?{defaultHours:raw.defaultHours}:{})};
+  if(raw.planningJourneys!==undefined){
+   const config=JSON.parse(raw.planningJourneys);
+   if(!Array.isArray(config?.items)||config.items.some(j=>!j||!j.id||typeof j.label!=='string'||!j.label.trim()||
+     ![j.start,j.end].every(x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(x))||!(j.hours>0&&j.hours<=24))||
+     (config.defaultId&&!config.items.some(j=>j.id===config.defaultId)))throw Error('Confira as jornadas cadastradas no projeto.');
+   project.planningJourneys=raw.planningJourneys;
+  }
   if(raw.planningMaps!==undefined) {
    if(!Array.isArray(raw.planningMaps)) throw Error('Confira as plantas do projeto no backup.');
    const mapIds=new Set();

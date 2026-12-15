@@ -30,6 +30,21 @@ dialog.append(close, title, status, content);
 root.append(pill, dialog);
 document.body.append(root);
 let bridge, sync, currentUser = null, message = '', uiBusy = false;
+async function reportRpc(name,args) {
+  const account=currentUser?.id;
+  if(!account||!sync?.active||account!==sync.userId) throw Error('Conecte a programação à nuvem para consultar ou emitir revisões.');
+  if(name==='issue_pcp_report' && (sync.busy || serializeForUnload()!==sync.lastSaved))
+    throw Error('Aguarde o salvamento da programação na nuvem e tente novamente.');
+  const {data,error}=await client.rpc(name,args);
+  if(error||!sync.active||account!==currentUser?.id) throw Error('Não foi possível confirmar a revisão no Supabase. Confira a conexão e a configuração do banco.');
+  return data;
+}
+globalThis.PCPReports=Object.freeze({
+  account:()=>sync?.active ? currentUser?.id : null,
+  issue:(id,key,payload)=>reportRpc('issue_pcp_report',{p_project_id:id,p_request_id:key,p_payload:payload}),
+  list:(id,before=null)=>reportRpc('list_pcp_reports',{p_project_id:id,p_before:before}),
+  get:(id,revision)=>reportRpc('get_pcp_report',{p_project_id:id,p_revision:revision})
+});
 const markers = {
   get(id) { try { return JSON.parse(localStorage.getItem('pcp-cloud-sync-' + id)); } catch { return null; } },
   set(id, value) { try { localStorage.setItem('pcp-cloud-sync-' + id, JSON.stringify(value)); } catch { /* Cloud save is still valid without a local reconnect marker. */ } }

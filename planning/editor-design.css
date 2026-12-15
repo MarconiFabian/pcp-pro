@@ -1,0 +1,74 @@
+.modal-glass.modal-wide:has(.activity-workspace) {
+  width:min(1020px,100%);height:min(860px,94dvh);max-height:96dvh;
+  padding:clamp(12px,2vw,24px);background:rgba(246,250,248,.94);
+  color:#23332f;display:flex;flex-direction:column;box-sizing:border-box
+}
+.modal-glass:has(.activity-workspace)>.modal-heading {padding-bottom:12px;margin:0}
+.modal-glass:has(.activity-workspace)>.modal-heading>div {min-width:0}
+.modal-glass:has(.activity-workspace)>.modal-heading p:last-child {
+  margin:4px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px
+}
+.modal-glass>.modal-content:has(>.activity-workspace) {flex:1;min-height:0;overflow:hidden;padding:0}
+.activity-workspace {
+  height:100%;min-height:0;display:grid;grid-template-columns:165px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);gap:14px;font-size:14px
+}
+.activity-workspace>nav {overflow:auto;padding:14px 4px;display:flex;flex-direction:column;gap:4px}
+.activity-workspace>nav button {
+  display:flex;align-items:center;gap:10px;flex-shrink:0;padding:12px 10px;
+  border:1px solid transparent;background:transparent;color:#38564e;font-size:14px
+}
+.activity-workspace>nav button span {font-size:11px;font-variant-numeric:tabular-nums}
+.activity-workspace>nav button[aria-current] {background:#12483f;color:#fff;font-weight:600}
+.activity-workspace>nav button[aria-current] span {color:#ffe2a7}
+.activity-workspace .activity-scroll {overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-gutter:stable}
+.activity-scroll>section {padding:16px 14px 22px;min-width:0;border-bottom:1px solid #d1dfda;overflow-wrap:anywhere}
+.activity-scroll>section>h3 {display:flex;align-items:center;gap:10px;margin:0 0 16px;font-size:18px;color:#12483f}
+.activity-scroll>section>h3 span {font-size:12px;border-bottom:2px solid #b78b45;padding-bottom:2px}
+.activity-workspace .pcp-field>span,.activity-workspace .helper {font-size:13px;color:#40554e;line-height:1.45}
+.activity-workspace .pcp-field :is(input,select,textarea) {
+  font:inherit;font-size:14px;width:100%;min-height:38px;background:#fff;
+  border:1px solid #a9bdb6;border-radius:7px;padding:8px;box-sizing:border-box;color:#23332f
+}
+.activity-workspace textarea {resize:vertical}
+.activity-workspace :is(button,summary) {min-height:32px;font-size:13px}
+.activity-workspace summary {cursor:pointer}
+.activity-workspace .pcp-asset-row,.activity-workspace .pcp-stage-editor,.activity-workspace .pcp-labor-section {background:#ffffffa6;border-color:#ceddd7;padding:12px}
+.activity-workspace .pcp-stage-editor:first-child {border-left:3px solid #725098}
+.activity-workspace .pcp-stage-editor:nth-child(2) {border-left:3px solid #a65b20}
+.activity-workspace .pcp-asset-editor {border-left:3px solid #386fa0}
+.activity-workspace .pcp-calendar-date>select {font-size:12px;min-height:28px}
+.activity-reservations {display:grid;gap:12px}
+.modal-glass:has(.activity-workspace) :focus-visible {outline:2px solid #916220;outline-offset:2px}
+.activity-scroll>section:focus-visible {outline-offset:-3px!important}
+.modal-glass:has(.activity-workspace)>.modal-footer {margin-top:0;padding-top:12px;gap:8px;display:flex;flex-wrap:wrap}
+.activity-summary {flex:1 1 300px;max-height:14dvh;overflow:auto;font-size:13px;line-height:1.45}
+.activity-summary [role=alert] {color:#a02917;font-weight:600}
+.activity-summary small {display:block;font-size:12px;color:#804515}
+.activity-statline {display:flex;flex-wrap:wrap;gap:5px 12px;font-weight:600;color:#12483f;font-variant-numeric:tabular-nums}
+.modal-glass:has(.activity-workspace)>.modal-footer button {font-size:14px;min-height:40px}
+.modal-glass:has(.activity-workspace)>.modal-footer button.pcp-primary {background:#12483f;color:white}
+@media(max-width:800px){
+  .activity-workspace {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0}
+  .activity-workspace>nav {flex-direction:row;padding:7px 3px;scrollbar-width:thin}
+  .activity-workspace>nav button {padding:8px;font-size:13px;gap:5px}
+  .activity-scroll>section {padding:12px 4px 18px}
+  .activity-workspace .activity-scroll {scrollbar-gutter:auto}
+  .activity-workspace .pcp-calendar-grid {grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+  .activity-summary {flex-basis:100%}
+  .activity-workspace .pcp-form-grid,.activity-workspace .pcp-stage-columns {grid-template-columns:minmax(0,1fr)}
+  .modal-glass:has(.activity-workspace)>.modal-footer button {font-size:13px;padding:6px}
+}
+@media(max-width:650px){
+  .activity-workspace .pcp-calendar-date {position:relative;min-width:0}
+  .activity-workspace .pcp-calendar-date>button {padding:2px;min-height:36px}
+  .activity-workspace .pcp-calendar-date>button small {display:none}
+  .activity-workspace .pcp-calendar-date>select {opacity:0;height:32px;width:100%;min-width:0;padding:0}
+  .activity-workspace .pcp-calendar-date::after {content:attr(data-shift);position:absolute;inset:auto 0 0;line-height:32px;font-size:11px;text-align:center;color:#12483f;pointer-events:none}
+  .activity-workspace .pcp-calendar-date:has(select:focus-visible)::after {outline:2px solid #916220;outline-offset:-2px}
+}
+@media(max-width:500px){
+  .activity-workspace .pcp-asset-row:has(.pcp-field:nth-child(4)) {grid-template-columns:minmax(0,1fr)}
+  .modal-glass:has(.activity-workspace)>.modal-heading p,.modal-glass:has(.activity-workspace)>.modal-heading p:last-child {display:none}
+  .modal-glass:has(.activity-workspace)>.modal-heading h2 {font-size:18px}
+}

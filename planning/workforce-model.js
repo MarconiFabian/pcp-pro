@@ -1,3 +1,4 @@
+import {periodRange,rangesOverlap,journeyFor,journeyLabel} from './journey-model.js';
 import {cleanCrew,roleName} from './labor-model.js';
 export const personKey=value=>String(value??'').trim().toLocaleUpperCase('pt-BR');
 const text=v=>String(v??'').trim().replace(/\s+/g,' ');
@@ -41,11 +42,23 @@ export function applyPeople(sheet,root,form){
  for(const task of sheet.tasks.filter(t=>root.serviceGroupId?t.serviceGroupId===root.serviceGroupId:t.id===root.id))task.planningPeople=JSON.stringify(people);
 }
 export function peopleBookings(sheets){
- const bookings=new Map();for(const sheet of sheets)for(const t of sheet.tasks||[])for(const date of t.activeDays||[]){if(!(t.dailyPlan?.[date]>0)&&!Object.hasOwn(t.dailyExec||{},date))continue;const group=t.serviceGroupId||'task:'+t.id,shift=t.teamBookings?.[date]?.shift||t.planningShift||'FULL';for(const person of taskPeople(t)){const key=sheet.id+'|'+group+'|'+date+'|'+personKey(person.registration),old=bookings.get(key);if(old){if(old.shift!==shift)old.shift='FULL';continue;}bookings.set(key,{key,person,date,shift,sheetId:sheet.id,schedule:sheet.name,group,activity:t.serviceGroupName||t.atividade,taskId:t.id,team:t.responsavel,supervisor:t.planningSupervisor,foreman:t.planningForeman});}}
+ const bookings=new Map();for(const sheet of sheets)for(const t of sheet.tasks||[])for(const date of t.activeDays||[]){if(!(t.dailyPlan?.[date]>0)&&!Object.hasOwn(t.dailyExec||{},date))continue;const group=t.serviceGroupId||'task:'+t.id,shift=t.teamBookings?.[date]?.shift||t.planningShift||'FULL';for(const person of taskPeople(t)){const key=sheet.id+'|'+group+'|'+date+'|'+personKey(person.registration),old=bookings.get(key);if(old){if(old.shift!==shift){old.shift='FULL';old.range=periodRange(date,'FULL');old.hoursLabel='';}continue;}bookings.set(key,{key,person,date,shift,range:periodRange(date,shift,journeyFor(t,date)),hoursLabel:journeyLabel(t,date),sheetId:sheet.id,schedule:sheet.name,group,activity:t.serviceGroupName||t.atividade,taskId:t.id,team:t.responsavel,supervisor:t.planningSupervisor,foreman:t.planningForeman});}}
  return [...bookings.values()];
 }
 export function workforceConflicts(sheets){
- const buckets=new Map(),result=[];for(const b of peopleBookings(sheets)){const key=b.date+'|'+personKey(b.person.registration),list=buckets.get(key)||[];for(const a of list)if(a.shift==='FULL'||b.shift==='FULL'||a.shift===b.shift)result.push({person:b.person,date:b.date,first:a,second:b});list.push(b);buckets.set(key,list);}return result;
+ const buckets=new Map(),result=[];
+ for(const booking of peopleBookings(sheets)){
+  const seen=new Set();
+  for(const day of new Set([Math.floor(booking.range[0]/1440),Math.floor((booking.range[1]-1)/1440)])){
+   const key=day+'|'+personKey(booking.person.registration),list=buckets.get(key)||[];
+   for(const other of list)if(!seen.has(other)&&rangesOverlap(other.range,booking.range)){
+    seen.add(other);
+    result.push({person:booking.person,date:new Date(day*86400000).toISOString().slice(0,10),first:other,second:booking});
+   }
+   list.push(booking);buckets.set(key,list);
+  }
+ }
+ return result;
 }
 export function parsePeopleCSV(input){
  const source=String(input).replace(/^\uFEFF/,''),first=source.split(/\r?\n/,1)[0],separator=first.includes(';')?';':',',rows=[];let row=[],cell='',quoted=false;

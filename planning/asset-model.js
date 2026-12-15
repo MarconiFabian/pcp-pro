@@ -1,5 +1,6 @@
 import {pcpRound,pcpExecuted,pcpDate,pcpToday,pcpProgressStage,pcpArchive} from './model.js';
 import {captureDayTargets, dayTarget} from './day-target.js';
+import {laborRecord} from './labor-model.js';
 export const assetWhole=unit=>['un','unid','unidade','unidades','pç','pc','peça','peças','cj','conjunto','junta','juntas'].includes(String(unit).trim().toLocaleLowerCase('pt-BR'));
 export const assetTasks=members=>members.filter(t=>t.planningAssetId);
 export function assetDayStats(task,dates){
@@ -10,23 +11,24 @@ export function assetDayStats(task,dates){
 // Largest remainder allocation uses integer ticks; no fractional pieces or missing cents.
 export function splitAsset(qty,days,calendar,whole=false){
   if(!days.length)return {};
-  const scale=whole?1:100,ticks=Math.round(qty*scale),weights=days.map(d=>calendar[d]==='AM'||calendar[d]==='PM'?1:2),total=weights.reduce((s,n)=>s+n,0),raw=weights.map(w=>ticks*w/total),parts=raw.map(Math.floor);
+  const scale=whole?1:100,ticks=Math.round(qty*scale),weights=days.map(d=>typeof calendar[d]==='number'?calendar[d]:calendar[d]==='AM'||calendar[d]==='PM'?1:2),total=weights.reduce((s,n)=>s+n,0),raw=weights.map(w=>ticks*w/total),parts=raw.map(Math.floor);
   let rest=ticks-parts.reduce((s,n)=>s+n,0);const order=raw.map((n,i)=>({i,remainder:n-parts[i]})).sort((a,b)=>b.remainder-a.remainder||a.i-b.i);
   for(let i=0;i<rest;i++)parts[order[i].i]++;
   return Object.fromEntries(days.map((d,i)=>[d,parts[i]/scale]));
 }
-export function distributeAsset(task,dates,calendar,{from=''}={}){
+export function distributeAsset(task,dates,calendar,{from='',confirmed=[],whole=!!task.planningAssetWhole}={}){
   captureDayTargets(task);
-  const eligible=dates.filter(d=>(!from||d>=from)&&!Object.hasOwn(task.dailyExec,d));
   const locked=Object.fromEntries(Object.keys(task.dailyExec).map(d=>[d,task.dailyExec[d]]));
-  const held=from?Object.fromEntries(Object.entries(task.dailyPlan).filter(([d])=>d<from&&!Object.hasOwn(task.dailyExec,d))):{};
+  for(const date of confirmed) if(Object.hasOwn(task.dailyPlan,date)) locked[date]=task.dailyPlan[date];
+  const eligible=dates.filter(d=>(!from||d>=from)&&!Object.hasOwn(locked,d));
+  const held=from?Object.fromEntries(Object.entries(task.dailyPlan).filter(([d])=>d<from&&!Object.hasOwn(locked,d))):{};
   const allocated=Object.entries(locked).reduce((s,[d,q])=>s+Math.max(q,task.dailyExec[d]||0),0)+Object.values(held).reduce((s,q)=>s+q,0),remaining=Math.max(0,pcpRound(task.plannedQty-allocated));
-  if(task.planningAssetWhole&&!Number.isInteger(remaining))throw Error('O saldo de um ativo indivisível precisa ser inteiro.');
-  task.dailyPlan={...locked,...held,...splitAsset(remaining,eligible,calendar,task.planningAssetWhole)};
+  if(whole&&!Number.isInteger(remaining))throw Error('O saldo de um ativo indivisível precisa ser inteiro.');
+  task.dailyPlan={...locked,...held,...splitAsset(remaining,eligible,calendar,whole)};
   task.activeDays=[...new Set([...Object.keys(task.dailyPlan),...Object.keys(task.dailyExec),...Object.keys(task.dailyResources||{}),...Object.keys(task.dailyProblems||{})])].sort();
   task.planningExecutionScheduled=eligible.length>0||Object.keys(locked).length>0;
 }
-export function syncAssetTasks(sheet,root,assets,dates,calendar,createTask,{changed=false}={}){
+export function syncAssetTasks(sheet,root,assets,dates,calendar,createTask,{changed=false,preserveHours=false}={}){
   const existing=sheet.tasks.filter(t=>t.serviceGroupId===root.serviceGroupId&&(!t.servicePhase||t.servicePhase==='EXECUTION'));
   if(!assets.length)throw Error('Inclua ao menos um ativo para controlar seu avanço.');
   if(!root.planningAssetTracking&&existing.some(t=>pcpExecuted(t)>0)&&!(assets.length===1&&existing.length===1&&existing[0].unit===assets[0].unit&&existing[0].plannedQty===assets[0].qty))throw Error('Esta atividade tem execução anterior sem identificação por ativo. Preserve esse apontamento no modo anterior; a conversão não pode adivinhar a qual ativo ele pertence.');
@@ -46,7 +48,7 @@ export function syncAssetTasks(sheet,root,assets,dates,calendar,createTask,{chan
     if(convert&&!fresh)task.planningPreviousPlan=JSON.stringify({unit:task.unit,plannedQty:task.plannedQty,dailyPlan:task.dailyPlan,baselinePlan:task.baselinePlan});
     Object.assign(task,{serviceGroupId:root.serviceGroupId,servicePhase:'EXECUTION',serviceName:a.name,planningAssetId:a.id,planningAssetWhole:whole,planningAssetDisplay:a.display||'quantity',serviceWeight:weight,unit:a.unit,plannedQty:a.qty});
     task.planningStockId=a.stockId||'';
-    if(redistribute)distributeAsset(task,dates,calendar);
+    if(redistribute)distributeAsset(task,dates,calendar,{confirmed:preserveHours?task.activeDays.filter(date=>laborRecord(sheet,task,date)):[]});
     if(fresh||convert)task.initialDailyCap=Math.max(.01,...Object.values(task.dailyPlan));
     if(fresh||convert)task.baselinePlan={...task.dailyPlan};
     task.baselineQty=task.baselineQty&& !convert?task.baselineQty:a.qty;

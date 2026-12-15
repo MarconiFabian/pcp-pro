@@ -20,7 +20,8 @@ export function crewSource(sheet,t,date){
  return team?.crew?{rows:JSON.parse(team.crew),source:'cadastro da equipe'}:{rows:[],source:'não localizada'};
 }
 export function crewOf(t,date,sheet){return crewSource(sheet,t,date).rows;}
-export function dayHours(t,date){return t.teamBookings?.[date]?.hours??workHours(t.planningHours,6)*(['AM','PM'].includes(t.teamBookings?.[date]?.shift||t.planningShift)? .5:1);}
+import {journeyFor} from './journey-model.js';
+export function dayHours(t,date){return journeyFor(t,date)?.hours??t.teamBookings?.[date]?.hours??workHours(t.planningHours,6)*(['AM','PM'].includes(t.teamBookings?.[date]?.shift||t.planningShift)? .5:1);}
 export function crewHH(rows,hours=6,basis='total'){return pcpRound(rows.filter(r=>basis!=='direct'||r.kind!=='support').reduce((n,r)=>n+r.count*(r.hours??hours),0));}
 export function plannedHH(t,date,basis='total',sheet){const rows=crewOf(t,date,sheet);return rows.length?crewHH(rows,dayHours(t,date),basis):null;}
 export function plannedProductivity(sheet,t,{date,basis,share}={}){

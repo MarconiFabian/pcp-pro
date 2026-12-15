@@ -69,8 +69,8 @@ function pcpClean(task) {
 function pcpMergeResources(left=[],right=[]) {
   const result=structuredClone(left);
   for(const item of right) {
-    const count=right.filter(x=>x.resId===item.resId&&x.shift===item.shift).length;
-    if(result.filter(x=>x.resId===item.resId&&x.shift===item.shift).length<count)result.push({...item});
+    const count=right.filter(x=>x.resId===item.resId&&x.shift===item.shift&&x.start===item.start&&x.end===item.end).length;
+    if(result.filter(x=>x.resId===item.resId&&x.shift===item.shift&&x.start===item.start&&x.end===item.end).length<count)result.push({...item});
   }
   return result;
 }
@@ -90,7 +90,7 @@ export function pcpMove(sheet,keys,target,{overdueOnly=false,today=pcpToday()}={
       for(let i=0;i<offset;i++)date=pcpNext(sheet,e.task,pcpAdd(date));
       const crew = JSON.parse(e.task.planningCrewByDay || '{}')[e.date];
       const rate = JSON.parse(e.task.planningRateByDay || '{}')[e.date];
-      return {...e,destination:date,crew,rate,resources:structuredClone(e.task.dailyResources?.[e.date]||[]),booking:structuredClone(e.task.teamBookings?.[e.date])};
+      return {...e,destination:date,crew,rate,journey:JSON.parse(e.task.planningJourneyByDay||'{}')[e.date],resources:structuredClone(e.task.dailyResources?.[e.date]||[]),booking:structuredClone(e.task.teamBookings?.[e.date])};
     });
     const overrides = new Map();
     for (const {task} of prepared) {
@@ -98,13 +98,13 @@ export function pcpMove(sheet,keys,target,{overdueOnly=false,today=pcpToday()}={
       captureDayTargets(task);
       overrides.set(task, {
         crew: JSON.parse(task.planningCrewByDay || '{}'),
-        rate: JSON.parse(task.planningRateByDay || '{}')
+        rate: JSON.parse(task.planningRateByDay || '{}'),journey: JSON.parse(task.planningJourneyByDay || '{}')
       });
     }
     // Remove every source before adding destinations, so overlapping moves keep their data.
-    for(const e of prepared){e.task.dailyPlan[e.date]=pcpRound(e.task.dailyPlan[e.date]-e.qty);if(!Object.hasOwn(e.task.dailyExec||{},e.date)&&e.task.dailyPlan[e.date]<.01){delete e.task.dailyResources[e.date];if(e.task.teamBookings)delete e.task.teamBookings[e.date];delete overrides.get(e.task).crew[e.date];delete overrides.get(e.task).rate[e.date];}}
-    for(const e of prepared){const t=e.task;t.dailyPlan[e.destination]=pcpRound((t.dailyPlan[e.destination]||0)+e.qty);t.dailyResources[e.destination]=pcpMergeResources(t.dailyResources[e.destination],e.resources);if(e.booking){t.teamBookings||={};t.teamBookings[e.destination]=e.booking;}if(e.crew!==undefined)overrides.get(t).crew[e.destination]=e.crew;if(e.rate!==undefined)overrides.get(t).rate[e.destination]=e.rate;if(e.destination!==e.date){moved++;t.reprogrammedDays=[...new Set([...(t.reprogrammedDays||[]),e.destination])];}pcpClean(t);}
-    for (const [task, {crew, rate}] of overrides) {
+    for(const e of prepared){e.task.dailyPlan[e.date]=pcpRound(e.task.dailyPlan[e.date]-e.qty);if(!Object.hasOwn(e.task.dailyExec||{},e.date)&&e.task.dailyPlan[e.date]<.01){delete e.task.dailyResources[e.date];if(e.task.teamBookings)delete e.task.teamBookings[e.date];delete overrides.get(e.task).crew[e.date];delete overrides.get(e.task).rate[e.date];delete overrides.get(e.task).journey[e.date];}}
+    for(const e of prepared){const t=e.task;t.dailyPlan[e.destination]=pcpRound((t.dailyPlan[e.destination]||0)+e.qty);t.dailyResources[e.destination]=pcpMergeResources(t.dailyResources[e.destination],e.resources);if(e.booking){t.teamBookings||={};t.teamBookings[e.destination]=e.booking;}if(e.journey!==undefined)overrides.get(t).journey[e.destination]=e.journey;if(e.crew!==undefined)overrides.get(t).crew[e.destination]=e.crew;if(e.rate!==undefined)overrides.get(t).rate[e.destination]=e.rate;if(e.destination!==e.date){moved++;t.reprogrammedDays=[...new Set([...(t.reprogrammedDays||[]),e.destination])];}pcpClean(t);}
+    for (const [task, {crew, rate,journey}] of overrides) {if(task.planningJourneyByDay)task.planningJourneyByDay=JSON.stringify(journey);
       if (task.planningCrewByDay || Object.keys(crew).length) task.planningCrewByDay = JSON.stringify(crew);
       if (task.planningRateByDay || Object.keys(rate).length) task.planningRateByDay = JSON.stringify(rate);
     }
@@ -117,7 +117,7 @@ export function pcpRemoveDays(sheet,keys) {
     captureDayTargets(task);
     task.dailyPlan[date]=pcpRound(task.dailyPlan[date]-qty);
     if(!Object.hasOwn(task.dailyExec||{},date)){delete task.dailyResources[date];if(task.teamBookings)delete task.teamBookings[date];
-      for (const field of ['planningCrewByDay', 'planningRateByDay']) {
+      for (const field of ['planningCrewByDay', 'planningRateByDay','planningJourneyByDay']) {
         if (!task[field]) continue;
         const overrides = JSON.parse(task[field]);
         delete overrides[date];
@@ -150,7 +150,7 @@ export function pcpRestore(sheet,id) {
 export function pcpWarnings(sheet,task) {
   const warnings=[];
   const dependencies=[...(task.serviceDependencies||[]).map(x=>x.taskId),...(task.scaffolding?[task.scaffolding.taskId]:[])];
-  for(const id of dependencies){const before=sheet.tasks.find(t=>t.id===id);if(before&&(task.activeDays[0]<=before.activeDays.at(-1)||(pcpExecuted(task)>0&&pcpRemaining(before)>.009)))warnings.push(`${PCP_PHASES[task.servicePhase]||task.atividade}: confira a sequência com ${before.atividade}. Datas livres; aviso sem bloqueio.`);}
-  for(const stage of task.scaffoldStages||[]){const linked=sheet.tasks.find(t=>t.id===stage.taskId);if(linked&&stage.kind==='dismantle'&&linked.activeDays[0]<=task.activeDays.at(-1))warnings.push('Desmontagem de andaime antes do término da atividade. Aviso sem bloqueio.');}
+  for(const id of dependencies){const before=sheet.tasks.find(t=>t.id===id);if(before&&before.planningStageTogether!==true&&(task.activeDays[0]<=before.activeDays.at(-1)||(pcpExecuted(task)>0&&pcpRemaining(before)>.009)))warnings.push(`${PCP_PHASES[task.servicePhase]||task.atividade}: confira a sequência com ${before.atividade}. Datas livres; aviso sem bloqueio.`);}
+  for(const stage of task.scaffoldStages||[]){const linked=sheet.tasks.find(t=>t.id===stage.taskId);if(linked&&linked.planningStageTogether!==true&&stage.kind==='dismantle'&&linked.activeDays[0]<=task.activeDays.at(-1))warnings.push('Desmontagem de andaime antes do término da atividade. Aviso sem bloqueio.');}
   return warnings;
 }

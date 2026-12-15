@@ -10,6 +10,7 @@ import {saveLabor,laborSummary,assetActualIndex,plannedHH} from '../planning/lab
 import {recalculateProductivity} from '../planning/productivity-model.js';
 import {assetDayStats,assetInput} from '../planning/asset-model.js';
 import {addTeamMap,saveTeamPositions,teamMapAgenda,teamMapConflicts} from '../planning/team-map-model.js';
+import {linkedScaffoldCards,timelineDayCells} from '../planning/timeline-day-model.js';
 import {projectSuggestions} from '../planning/suggestions-model.js';
 import {importPeople,projectPeople,saveWorkforceTeam,teamPeople,taskPeople,workforceConflicts} from '../planning/workforce-model.js';
 
@@ -322,4 +323,93 @@ test('map agenda shows a multi-asset activity once and respects shifts and named
  assert.equal(agenda[0].supervisor,'Ana');
  assert.equal(agenda[0].foreman,'Paulo');
  assert.equal(agenda[0].name,activityForm.atividade);
+});
+
+test('same-day preparation, scaffold and equipment create independent compact cards below execution',()=>{
+ const {api,s,data}=fixture(),date='2026-12-04';
+ const settings={...activityForm,assetTracking:true,separateStages:true,start:date,end:date};
+ const phases={prep:{days:1,start:date,together:true,description:'Preparar tubos'},fab:{days:0,description:''}};
+ const scaffolds=[{id:'a',name:'Andaime A',mount:{start:date,end:date,team:'Equipe de andaime',together:true},
+   dismantle:{start:date,end:date,team:'Equipe de andaime',together:true}}];
+ s.resourcePool=[{id:'munck',name:'Munck',qty:2}];
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,settings,{[date]:'AM'},phases,
+   [{id:'pipe',name:'Tubulação',qty:20,unit:'m'}],scaffolds,{enabled:true,mode:'add',rows:[{resId:'munck',qty:2}]});
+ const reopened=api.lu(data).sheets[0],owner=reopened.tasks.find(t=>t.id===root.id),members=reopened.tasks.filter(t=>t.serviceGroupId===owner.serviceGroupId);
+ const linked=linkedScaffoldCards(owner,new Map(reopened.tasks.map(task=>[task.id,task])));
+ const cell=timelineDayCells(members,linked,new Map([[date,date]]),new Map([['munck','Munck']]),()=>true).get(date);
+ assert.equal(cell.main.length,1);
+ assert.equal(cell.main[0].task.unit,'m');
+ assert.equal(cell.main[0].task.dailyPlan[date],20);
+ assert.deepEqual(cell.stages.map(stage=>stage.type),['PREPARATION','MOUNT','DISMANTLE']);
+ assert.ok(cell.stages.every(stage=>stage.task.unit==='%'&&stage.task.planningStageTogether===true));
+ assert.equal(cell.resources.get('munck|AM').byDate.get(date),2);
+ assert.equal(pcpLoadActivity(reopened,owner,{separateStages:true}).phases.prep.together,true);
+});
+
+test('unchecked stages reserve their dates, move pending execution over a weekend and do not keep pushing on save',()=>{
+ const {api,s,data}=fixture(),friday='2026-12-04',monday='2026-12-07',tuesday='2026-12-08',wednesday='2026-12-09';
+ const settings={...activityForm,assetTracking:true,separateStages:true,start:friday,end:monday};
+ const original={[friday]:'AM',[monday]:'FULL'};
+ const phases={prep:{days:1,start:friday,together:true,description:'Preparar tubos'},fab:{days:0,description:''}};
+ const scaffolds=[{id:'a',name:'Andaime A',mount:{start:friday,end:friday,team:'Equipe de andaime',together:false},
+   dismantle:{start:tuesday,end:tuesday,team:'Equipe de andaime',together:false}}];
+ const assets=[{id:'pipe',name:'Tubulação',qty:30,unit:'m',display:'percent'}];
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,settings,original,phases,assets,scaffolds,resources);
+ assert.deepEqual(Object.keys(root.dailyPlan),[monday,wednesday]);
+ assert.equal(root.dailyPlan[monday],10);
+ assert.equal(root.teamBookings[monday].shift,'AM');
+ assert.equal(root.dailyPlan[wednesday],20);
+ assert.equal(root.unit,'m');
+ assert.equal(root.planningAssetDisplay,'percent');
+ const backup=api.lu(data).sheets[0],owner=backup.tasks.find(t=>t.id===root.id);
+ const loaded=pcpLoadActivity(backup,owner,{separateStages:true});
+ assert.deepEqual(loaded.calendar,original);
+ const links=Object.fromEntries(owner.scaffoldStages.map(link=>[link.kind,link.taskId]));
+ for(const kind of ['mount','dismantle'])scaffolds[0][kind].taskId=links[kind];
+ api.PCPPlanning.saveActivityForm(backup,owner.id,loaded.form,loaded.calendar,loaded.phases,loaded.assets,scaffolds,resources);
+ assert.deepEqual(Object.keys(owner.dailyPlan),[monday,wednesday]);
+ assert.equal(backup.tasks.length,4);
+ scaffolds[0].mount.together=true;
+ api.PCPPlanning.saveActivityForm(backup,owner.id,loaded.form,loaded.calendar,loaded.phases,loaded.assets,scaffolds,resources);
+ assert.deepEqual(Object.keys(owner.dailyPlan),[friday,monday]);
+});
+
+test('unchecked preparation moves the remaining quantity after an actual without changing its unit or committed goal',()=>{
+ const {api,s}=fixture(),friday='2026-12-04',monday='2026-12-07';
+ const settings={...activityForm,assetTracking:true,separateStages:true,start:friday,end:friday};
+ const zero={prep:{days:0,description:''},fab:{days:0,description:''}},calendar={[friday]:'AM'};
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,settings,calendar,zero,
+   [{id:'pipe',name:'Tubulação',qty:20,unit:'m'}],[],resources);
+ api.FP(s,root,friday,5,'','','none','');
+ const loaded=pcpLoadActivity(s,root,{separateStages:true});
+ loaded.phases.prep={days:1,start:friday,together:false,description:'Preparar saldo'};
+ api.PCPPlanning.saveActivityForm(s,root.id,loaded.form,loaded.calendar,loaded.phases,loaded.assets,[],resources);
+ assert.equal(root.dailyExec[friday],5);
+ assert.equal(assetDayStats(root,[friday]).planned,20);
+ assert.equal(root.dailyPlan[monday],15);
+ assert.equal(root.teamBookings[monday].shift,'AM');
+ assert.equal(root.unit,'m');
+ const secondEdit=pcpLoadActivity(s,root,{separateStages:true});
+ api.PCPPlanning.saveActivityForm(s,root.id,secondEdit.form,secondEdit.calendar,secondEdit.phases,secondEdit.assets,[],resources);
+ assert.equal(root.dailyPlan[monday],15);
+ assert.equal(root.dailyExec[friday],5);
+});
+
+test('rescheduling through an unchecked stage preserves manual daily quantities, punctual hours and resource dates',()=>{
+ const {api,s}=fixture(),first='2026-12-07',second='2026-12-08',third='2026-12-09';
+ const form={...activityForm,assetTracking:true,separateStages:true,start:first,end:second};
+ const zero={prep:{days:0,description:''},fab:{days:0,description:''}};
+ s.resourcePool=[{id:'munck',name:'Munck',qty:1}];
+ const root=api.PCPPlanning.saveActivityForm(s,undefined,form,{[first]:'FULL',[second]:'FULL'},zero,
+   [{id:'pipe',name:'Tubulação',qty:20,unit:'m'}],[],resources);
+ root.dailyPlan={[first]:7,[second]:13};
+ root.teamBookings[first]={hours:4,shift:'FULL'};
+ root.dailyResources[first]=[{resId:'munck',shift:'AM'}];
+ const loaded=pcpLoadActivity(s,root,{separateStages:true});
+ loaded.phases.prep={days:1,start:first,together:false,description:'Preparar'};
+ api.PCPPlanning.saveActivityForm(s,root.id,loaded.form,loaded.calendar,loaded.phases,loaded.assets,[],resources);
+ assert.deepEqual({...root.dailyPlan},{[second]:7,[third]:13});
+ assert.equal(root.teamBookings[second].hours,4);
+ assert.equal(root.dailyResources[first][0].resId,'munck');
+ assert.equal(root.dailyResources[second],undefined);
 });

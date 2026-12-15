@@ -1,4 +1,5 @@
-import {crewOf,dayHours,plannedHH,actualHH} from './labor-model.js';
+import {equipmentText} from './equipment-model.js';
+import {journeyLabel} from './journey-model.js';import {crewOf,dayHours,plannedHH,actualHH} from './labor-model.js';
 import {pcpDate,pcpAdd,pcpToday,pcpRound,pcpExecuted} from './model.js';
 const fmt=n=>Number(n||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const clean=s=>String(s||'').replace(/[\r\n\t]+/g,' ').trim();
@@ -65,12 +66,12 @@ export function shareMessages(sheet,options,now=new Date()){
    lines.push('',`*ATIVIDADE ${++number} — ${phase==='PREPARATION'?'PREPARAÇÃO':phase==='FABRICATION'?'FABRICAÇÃO':'EXECUÇÃO'}*`);
    for(const e of group){const a=e.task,action=shareAction(sheet,e);if(action.warning)warnings.add(`${clean(t.serviceGroupName||t.atividade)}: ${action.warning}`);lines.push(e.pending>0?`• *${action.text}*`:'• *Meta deste dia concluída.*');if(action.warning)lines.push(`  Atenção: ${action.warning}`);if(options.includeActual)lines.push(`  Previsto: ${fmt(e.planned)} ${clean(a.unit)} · realizado ${fmt(e.executed)} ${clean(a.unit)}`);if(options.includeProgress)lines.push(`  Avanço acumulado: ${fmt(pcpRound(pcpExecuted(a)/a.plannedQty*100))}%`);}
    if(t.planningDescription)lines.push(`O que ${phase==='PREPARATION'?'preparar':phase==='FABRICATION'?'fabricar':'executar'}: ${clean(t.planningDescription)}`);
-   lines.push(`Local: ${clean(t.frente)} · ${clean(t.localAtividade)||'Local a informar'}`,`Turno: ${{FULL:'Dia inteiro',AM:'Manhã',PM:'Tarde'}[shift]||shift}`,`Equipe: ${clean(t.responsavel)||'A definir'}`);
+   lines.push(`Local: ${clean(t.frente)} · ${clean(t.localAtividade)||'Local a informar'}`,`Turno: ${journeyLabel(t,date)||{FULL:'Dia inteiro',AM:'Manhã',PM:'Tarde'}[shift]||shift}`,`Equipe: ${clean(t.responsavel)||'A definir'}`);
    if(options.includeCrew!==false){const crew=crewOf(t,date,sheet);if(crew.length){lines.push('Formação: '+crew.map(r=>`${r.count} ${clean(r.role)}`).join('; '));lines.push(`Jornada prevista: ${fmt(dayHours(t,date))} h/pessoa · ${fmt(plannedHH(t,date,'total',sheet))} HH da equipe.`);}const hh=actualHH(sheet,t,date);if(options.includeActual&&hh!==null)lines.push(`HHT confirmado: ${fmt(hh)} HH neste dia.`);}
    const roles=[t.planningSupervisor?`Supervisor: ${clean(t.planningSupervisor)}`:'',t.planningForeman?`Encarregado: ${clean(t.planningForeman)}`:''].filter(Boolean);if(roles.length)lines.push(roles.join(' · '));else lines.push('Responsáveis: supervisor e encarregado a definir.');
    lines.push(`Atividade: ${clean(t.serviceGroupName||t.atividade)}`);
    if(options.includeNotes!==false){const notes=[...new Set(group.flatMap(e=>[e.task.localNotes,e.task.dailyProblems?.[date]?.note]).filter(Boolean).map(clean))];if(notes.length)lines.push(`Observações: ${notes.join(' · ')}`);}
-   const resources=new Map();for(const e of group)for(const r of e.task.dailyResources?.[date]||[]){const name=sheet.resourcePool?.find(x=>x.id===r.resId)?.name;if(!name)continue;const key=JSON.stringify([name,r.shift||shift]);resources.set(key,(resources.get(key)||0)+1);}
+   const resources=new Map();for(const e of group)for(const r of e.task.dailyResources?.[date]||[]){const name=sheet.resourcePool?.find(x=>x.id===r.resId)?.name;if(!name)continue;const key=JSON.stringify([name,r.start||journeyLabel(e.task,date)?equipmentText(e.task,date,r):r.follow?e.shift:r.shift||shift]);resources.set(key,(resources.get(key)||0)+1);}
    if(resources.size)lines.push('Apoio reservado: '+[...resources].map(([key,count])=>{const [name,s]=JSON.parse(key);return `${clean(name)} × ${count} (${{FULL:'dia inteiro',AM:'manhã',PM:'tarde'}[s]||s})`;}).join('; '));
   }
   lines.push('',`_Gerado em ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(now)} · horário de Brasília._`);
