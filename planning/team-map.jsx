@@ -1,3 +1,4 @@
+import {TeamAgenda} from './team-agenda.jsx';
 import {pcpTeams} from './activity-model.js';
 import {pcpDate, pcpToday} from './model.js';
 import {teamPeople} from './workforce-model.js';
@@ -162,7 +163,7 @@ function TeamMapCanvas({map, positions, selected, choose, place}) {
 }
 
 export function TeamMapPage() {
-  const {project, projectSheets, data, store} = G();
+  const {project, projectSheets, sheet, data, store} = G();
   const maps = project.planningMaps || [];
   const [mapId, setMapId] = useState(maps[0]?.id || '');
   const [date, setDate] = useState(data.referenceDate || pcpToday());
@@ -234,6 +235,7 @@ export function TeamMapPage() {
         {map && <button className="pcp-primary" disabled={!draft || !pcpDate(date)} onClick={save}>Salvar mapa</button>}
       </div>
     </div>
+    {sheet && <TeamAgenda key={sheet.id} sheet={sheet} referenceDate={data.referenceDate}/>}
     {draft && <p className="pcp-map-notice" role="status">Posições desta planta, data e turno por salvar.</p>}
     {!draft && Object.keys(drafts).length > 0 && <p className="pcp-map-notice" role="status">Há posições por salvar em outra planta, data ou turno.</p>}
     {conflicts.map((conflict,index) => <p className="resource-warning" key={index} role="status">
