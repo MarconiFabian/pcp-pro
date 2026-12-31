@@ -1,3 +1,4 @@
+import {TeamBalance} from './team-balance.jsx';
 import {pcpTeams} from './activity-model.js';
 import {pcpDate, pcpToday} from './model.js';
 import {teamPeople} from './workforce-model.js';
@@ -162,7 +163,7 @@ function TeamMapCanvas({map, positions, selected, choose, place}) {
 }
 
 export function TeamMapPage() {
-  const {project, projectSheets, data, store} = G();
+  const {project, projectSheets, data, store, sheet} = G();
   const maps = project.planningMaps || [];
   const [mapId, setMapId] = useState(maps[0]?.id || '');
   const [date, setDate] = useState(data.referenceDate || pcpToday());
@@ -221,6 +222,7 @@ export function TeamMapPage() {
   }
   function change(setter, value) { setter(value); setSelected(''); }
   return <section className={'pcp-team-map' + (expanded ? ' pcp-team-map-expanded' : '')} aria-label="Mapa de Equipes">
+    {!expanded && sheet && <TeamBalance key={sheet.id} sheet={sheet}/>}
     <div className="pcp-map-header">
       {maps.length > 0 && <label className="pcp-field"><span>Planta</span><select value={map.id} onChange={event => change(setMapId,event.target.value)}>
         {maps.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}

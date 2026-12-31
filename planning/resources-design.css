@@ -75,3 +75,19 @@
   .pcp-stock-workspace .pcp-stock-tile {padding:9px}
   .pcp-stock-workspace .pcp-stock-calendar th[scope=row] {max-width:115px}
 }
+
+.pcp-balance{background:#f8fafc;color:#17324c;border:1px solid #aebfd1;border-radius:12px;margin:0 0 16px;padding:18px;min-width:0}
+.pcp-balance-title,.pcp-balance-stats{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.pcp-balance-title h2,.pcp-balance-detail h3{font-size:18px;margin:0;color:#17324c}.pcp-balance-title p{margin:4px 0}
+.pcp-balance-title strong{color:#fff;background:#203954;border-radius:6px;padding:8px 10px}
+.pcp-balance-filters{display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:10px;margin:14px 0}
+.pcp-balance-filters label{display:grid;gap:4px;font-size:12px;font-weight:700}.pcp-balance-filters :is(input,select){width:100%;min-width:0;border:1px solid #aebfd1;border-radius:6px;padding:6px;color:#17324c;background:white}
+.pcp-balance-stats,.pcp-balance-caption{font-size:12px;margin:8px 0;color:#435974}
+.pcp-balance-scroll{overflow:auto;border:1px solid #aebfd1;background:#fff;border-radius:7px}.pcp-balance-axis,.pcp-balance-row{display:grid;grid-template-columns:188px minmax(0,1fr);border-bottom:1px solid #adbdcf}
+.pcp-balance-axis{background:#e7eef6;font-weight:700;font-size:12px}.pcp-balance-axis>div:first-child,.pcp-balance-name{padding:10px;background:inherit;position:sticky;left:0;z-index:2;border-right:1px solid #9cabb9}
+.pcp-balance-row{background:#f0f4f8}.pcp-balance-row:nth-child(odd){background:#fff}.pcp-balance-name{font-size:12px;font-weight:700;align-content:center}
+.pcp-balance-weeks,.pcp-balance-lane{position:relative}.pcp-balance-weeks span{position:absolute;padding:10px 2px;font-variant-numeric:tabular-nums}.pcp-balance-lane i{position:absolute;height:100%;border-left:1px solid #a2b3c5;pointer-events:none}
+.pcp-balance-lane .pcp-balance-bar{position:absolute;display:block;min-width:4px;height:25px;padding:2px 4px;border-radius:4px;border:1px solid #fff;color:#fff;font-weight:700;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcp-balance-detail{margin-top:12px;padding:12px;background:#fff;border:1px solid #aebfd1;border-radius:6px}.pcp-balance-detail dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.pcp-balance-detail dt{font-weight:700;font-size:12px}.pcp-balance-detail dd{margin:3px 0;overflow-wrap:anywhere}
+@media(max-width:740px){.pcp-balance-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.pcp-balance{padding:10px}}
+.pcp-balance-lane .pcp-balance-context{color:#284259;border-color:#9baec0;cursor:default}

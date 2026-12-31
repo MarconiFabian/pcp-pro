@@ -1,3 +1,4 @@
+export {enrichWeeklyImport} from './team-balance-model.js';
 export {equipmentUsage,equipmentConflicts,equipmentText} from './equipment-model.js';
 export {Navigation,Overview,Finder,Reports} from './shell.jsx';
 export {WorkforcePage,PeopleImport,WorkforceTeamEditor,WorkforceIcon} from './workforce.jsx';
