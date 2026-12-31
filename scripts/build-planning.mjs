@@ -138,6 +138,8 @@ const moduleStart=html.indexOf('<script type="module">');
 if(moduleStart>=0){const end=html.indexOf('</script>',moduleStart);html=html.slice(0,moduleStart)+html.slice(end+9);}
 html=html.replace(/<script type="module" src="\.\/planning\/app\.js\?v=[a-f0-9]+"><\/script>/g,'').replace(/<link rel="stylesheet" href="\.\/planning\/planning\.css\?v=[a-f0-9]+">/g,'');
 const hash=async file=>createHash('sha256').update(await fs.readFile(path.join(root,file))).digest('hex').slice(0,12);
+const baseLayoutVersion=await hash('planning/base-layout.css');
+html=html.replace(/(data-pcp-base href="\.\/planning\/base-layout\.css\?v=)[a-f0-9]+/,(_,prefix)=>prefix+baseLayoutVersion);
 html=html.replace(/<link rel="stylesheet" data-design href="[^"]+">/g,'');
 const designs=['shell','grid','editor','resources','dispatch'];
 const links=await Promise.all(designs.map(async name=>{
